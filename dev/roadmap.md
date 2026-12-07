@@ -34,7 +34,7 @@ Give the agent enough context to choose the next action and locate the relevant 
 
 - **State** — Implemented and verified locally
 - **Branch** — `m2/project-discovery-and-guidance`
-- **PR** — Pending
+- **PR** — [#1](https://github.com/StarmanMartin/SimpleDomControlMCP/pull/1)
 
 ### Work packages
 
