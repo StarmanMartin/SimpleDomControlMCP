@@ -1,5 +1,6 @@
 import json
 import os
+import re
 import subprocess
 from dataclasses import dataclass
 from pathlib import Path
@@ -106,16 +107,38 @@ class Project:
             raise ProjectError(f"No executable Python found at {python}. Set --python to the target interpreter.")
         return cls(root, python, timeout)
 
-    def _manage(self, command: str) -> CommandResult:
+    def manage(self, command: str, *arguments: str) -> CommandResult:
         return _run(
-            [str(self.python), "manage.py", command, "--no-color"],
+            [str(self.python), "manage.py", command, "--no-color", *arguments],
             self.root,
             self.timeout,
             f"manage.py {command}",
         )
 
+    def manage_json(self, command: str, *arguments: str, expected: tuple[str, ...]) -> dict:
+        result = self.manage(command, *arguments)
+        if result.exit_code != 0:
+            diagnostics = result.stderr or result.stdout
+            if command == "sdc_agent" and "unknown command: 'sdc_agent'" in diagnostics.lower():
+                raise ProjectError(
+                    "The target project does not provide sdc_agent. Check project_status and select an initialized "
+                    "SDC project with sdc_agent support."
+                )
+            operation = " ".join((command, *arguments[:1])) if command == "sdc_agent" else command
+            raise ProjectError(f"manage.py {operation} failed (exit {result.exit_code}). {diagnostics[-2000:]}")
+
+        decoder = json.JSONDecoder()
+        for start in re.finditer(r"(?m)^[ \t]*\{", result.stdout):
+            try:
+                data, _ = decoder.raw_decode(result.stdout, start.end() - 1)
+            except ValueError:
+                continue
+            if all(key in data for key in expected):
+                return data
+        raise ProjectError(f"manage.py {command} did not return the expected JSON. Check the target SDC version.")
+
     def django_check(self) -> CommandResult:
-        return self._manage("check")
+        return self.manage("check")
 
     def status(self) -> ProjectStatus:
         result = _run([str(self.python), "-c", _VERSION_PROBE], self.root, self.timeout, "Package version check")
@@ -138,7 +161,7 @@ class Project:
             missing = " and ".join(name for name, version in versions.items() if not version)
             hint = f"Install {missing} in the target Python environment or choose the correct --python."
         else:
-            check = self._manage("sdc_is_installed")
+            check = self.manage("sdc_is_installed")
             diagnostics = check.stderr.lower()
             if check.exit_code == 0:
                 initialized = True
