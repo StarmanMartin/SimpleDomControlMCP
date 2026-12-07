@@ -4,6 +4,7 @@ from functools import partial
 from pathlib import Path
 from typing import Any
 
+import anyio.to_thread
 from mcp.server.fastmcp import FastMCP
 from mcp.server.fastmcp.exceptions import ToolError
 
@@ -18,6 +19,12 @@ def _call[Result](action: Callable[..., Result], *args) -> Result:
         return action(*args)
     except ProjectError as exc:
         raise ToolError(str(exc)) from exc
+
+
+async def _call_in_thread[Result](action: Callable[..., Result], *args) -> Result:
+    # FastMCP runs sync tools on its event loop. Tests and builds can take minutes,
+    # so run them in a worker thread to keep the stdio session responsive.
+    return await anyio.to_thread.run_sync(partial(_call, action, *args))
 
 
 def create_server(project: Project) -> FastMCP:
@@ -115,25 +122,25 @@ def create_server(project: Project) -> FastMCP:
         return _call(workflows.migrations_apply, project, database, app)
 
     @server.tool()
-    def sdc_check(strict: bool = False) -> CheckResult:
+    async def sdc_check(strict: bool = False) -> CheckResult:
         """Run SDC consistency checks and return findings with files, lines, and fixes.
 
         Set strict to fail on missing documentation. Inspect findings even when ok is false.
         """
-        return _call(verification.check, project, strict)
+        return await _call_in_thread(verification.check, project, strict)
 
     @server.tool()
-    def sdc_test(mode: TestMode = "django", targets: list[str] | None = None) -> VerificationResult:
+    async def sdc_test(mode: TestMode = "django", targets: list[str] | None = None) -> VerificationResult:
         """Run Django tests, Jest tests, or both through sdc_agent test.
 
         Use positional test labels or paths with a single suite. Results identify failed and skipped suites.
         """
-        return _call(verification.test, project, mode, targets or [])
+        return await _call_in_thread(verification.test, project, mode, targets or [])
 
     @server.tool()
-    def sdc_build() -> VerificationResult:
+    async def sdc_build() -> VerificationResult:
         """Run the project's one-shot production asset build and report errors and log paths."""
-        return _call(verification.build, project)
+        return await _call_in_thread(verification.build, project)
 
     for topic, (title, _, _) in knowledge.GUIDANCE.items():
         server.resource(

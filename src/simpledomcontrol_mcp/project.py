@@ -73,11 +73,17 @@ def _run(arguments: list[str], root: Path, timeout: int, description: str) -> Co
             except subprocess.TimeoutExpired as exc:
                 # sdc_agent starts test and build subprocesses. Stop the group on POSIX
                 # so ordinary children do not keep running after the MCP call has ended.
-                if separate_group:
-                    with suppress(ProcessLookupError):
+                try:
+                    if separate_group:
                         os.killpg(process.pid, signal.SIGKILL)
-                else:
-                    process.kill()
+                    else:
+                        process.kill()
+                except ProcessLookupError:
+                    pass
+                except OSError:
+                    # Leaving the block waits for the process, so make sure it is stopped.
+                    with suppress(OSError):
+                        process.kill()
                 unit = "second" if timeout == 1 else "seconds"
                 raise ProjectTimeoutError(f"{description} timed out after {timeout} {unit} in {root}.") from exc
             return CommandResult(process.returncode, stdout.strip(), stderr.strip())

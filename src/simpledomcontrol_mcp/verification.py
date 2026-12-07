@@ -53,7 +53,11 @@ def _agent(project: Project, *arguments: str) -> CommandResult:
     try:
         result = project.manage("sdc_agent", *arguments)
     except ProjectTimeoutError as exc:
-        raise ProjectError(f"{exc} Increase the MCP server's --timeout if the run needs more time.") from exc
+        message = f"{exc} Increase the MCP server's --timeout if the run needs more time."
+        if arguments[:1] == ("test",) and {"--js", "--all"} & set(arguments):
+            # The Jest setup starts runserver detached, so stopping the command does not stop it.
+            message += " Jest's test server may still be running on its port (8765 by default). Stop it before retrying."
+        raise ProjectError(message) from exc
 
     if result.exit_code != 0:
         if "unknown command: 'sdc_agent'" in result.stderr.lower():

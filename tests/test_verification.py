@@ -74,3 +74,9 @@ class VerificationContractTest(unittest.IsolatedAsyncioTestCase):
         with patch.object(Project, "manage", return_value=unavailable):
             with self.assertRaisesRegex(ToolError, "does not provide sdc_agent"):
                 await server.call_tool("sdc_check", {})
+
+    async def test_jest_timeout_mentions_the_test_server(self):
+        server = create_server(Project(Path.cwd(), Path("python"), 1))
+        with patch.object(Project, "manage", side_effect=ProjectTimeoutError("sdc_agent test timed out.")):
+            with self.assertRaisesRegex(ToolError, "test server may still be running"):
+                await server.call_tool("sdc_test", {"mode": "jest"})
