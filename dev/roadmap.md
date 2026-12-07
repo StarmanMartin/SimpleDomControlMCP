@@ -51,17 +51,19 @@ Give the agent enough context to choose the next action and locate the relevant 
 **Description**  
 Let the agent create and update SDC features through the same generators and management commands a project maintainer uses.
 
-**State** — Planned  
-**Branch** — `m3/controller-and-model-workflows` (proposed)  
-**PR** — Pending
+- **State** — Implemented and verified locally
+- **Branch** — `m3/controller-and-model-workflows`
+- **PR** — Pending
 
 ### Work packages
 
-- [ ] **WP3.1** Provide typed tools for `sdc_agent new-controller` and `sdc_agent new-model`, which delegate to `sdc_cc` and `sdc_new_model`. Return generated and changed files, relevant conventions, and the next verification steps.
-- [ ] **WP3.2** Provide dedicated tools for `sdc_init`, `sdc_make_model_js`, `sdc_update_url`, and `sdc_update_links`. Explain when to use each command and report which project artifacts it affects.
-- [ ] **WP3.3** Expose Django migration generation and status. Make applying migrations a separate operation with the target database identified. Report collisions and partial generator failures with the affected paths and recovery steps.
+- [x] **WP3.1** Provide typed tools for `sdc_agent new-controller` and `sdc_agent new-model`, which delegate to `sdc_cc` and `sdc_new_model`. Return generated and changed files, relevant conventions, and the next verification steps.
+- [x] **WP3.2** Provide dedicated tools for `sdc_init`, `sdc_make_model_js`, `sdc_update_url`, and `sdc_update_links`. Explain when to use each command and report which project artifacts it affects.
+- [x] **WP3.3** Expose Django migration generation and status. Make applying migrations a separate operation with the target database identified. Report collisions and partial generator failures with the affected paths and recovery steps.
 
 **Exit criterion** — An agent can scaffold a model and controller, complete their project-specific code using MCP guidance, and prepare migrations with URLs, the organizer, and generated client artifacts in sync.
+
+**Verification** — A stdio client initialized a disposable Django project, scaffolded a controller and model, and verified the URL, organizer, links, and generated JavaScript model. A migration for the model's added field was previewed, generated, and applied to a secondary SQLite alias while the default database still showed it as pending. Checks covered duplicate scaffold requests, partial file changes after a timeout, and the required database alias.
 
 ## M4 — Checks, tests, and build feedback
 
