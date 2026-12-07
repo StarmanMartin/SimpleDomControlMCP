@@ -32,17 +32,19 @@ Start the MCP server with uv and connect it to an existing SDC project.
 **Description**  
 Give the agent enough context to choose the next action and locate the relevant project files.
 
-**State** — Planned  
-**Branch** — `m2/project-discovery-and-guidance` (proposed)  
-**PR** — Pending
+- **State** — Implemented and verified locally
+- **Branch** — `m2/project-discovery-and-guidance`
+- **PR** — [#1](https://github.com/StarmanMartin/SimpleDomControlMCP/pull/1)
 
 ### Work packages
 
-- [ ] **WP2.1** Wrap `sdc_agent overview --json` and `sdc_agent where … --json` for app, controller, and model discovery. Return concise summaries, project-relative paths for editable files, and optional project code excerpts through `where --show`.
-- [ ] **WP2.2** Expose task-focused MCP resources derived from the version-matched SDC agent kit. Cover controller pairs, events, server calls, navigation, model forms and permissions, migrations, tests, and build conventions. Give each resource an example and links to the next relevant tool or resource.
-- [ ] **WP2.3** Surface available app-specific descriptions from `SDC_SKILL.json` and existing teaching artifacts, along with their provenance and any missing documentation. Show which commands and workflows the target SDC version supports.
+- [x] **WP2.1** Wrap `sdc_agent overview --json` and `sdc_agent where … --json` for app, controller, and model discovery. Return concise summaries, project-relative paths for editable files, and optional project code excerpts through `where --show`.
+- [x] **WP2.2** Expose task-focused MCP resources derived from the version-matched SDC agent kit. Cover controller pairs, events, server calls, navigation, model forms and permissions, migrations, tests, and build conventions. Give each resource an example and links to the next relevant tool or resource.
+- [x] **WP2.3** Surface available app-specific descriptions from `SDC_SKILL.json` and existing teaching artifacts, along with their provenance and any missing documentation. Show which commands and workflows the target SDC version supports.
 
 **Exit criterion** — An agent can identify a controller and its model, find their editable files, and explain how to change and verify them using MCP-provided information.
+
+**Verification** — An MCP-only client workflow found `<book-edit>` and `Book` in a disposable Django project backed by the published SDC 0.171.1 wheel. The client retrieved their editable files, supplied controller and model conventions from the agent kit, and identified the SDC verification commands. It also read app and project teaching data and ran Django checks. A plain Django project reported that SDC discovery was unavailable.
 
 ## M3 — Controller and model workflows
 
