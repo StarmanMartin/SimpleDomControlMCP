@@ -1,7 +1,7 @@
 import argparse
 from collections.abc import Callable
 from functools import partial
-from importlib.metadata import version
+from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
 from typing import Any
 
@@ -168,9 +168,16 @@ def create_server(project: Project) -> FastMCP:
     return server
 
 
+def _package_version() -> str:
+    try:
+        return version("simpledomcontrol-mcp")
+    except PackageNotFoundError:
+        return "unknown (not installed)"
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Serve SDC development tools over MCP stdio.")
-    parser.add_argument("--version", action="version", version=f"%(prog)s {version('simpledomcontrol-mcp')}")
+    parser.add_argument("--version", action="version", version=f"%(prog)s {_package_version()}")
     parser.add_argument("--project", required=True, type=Path, help="Django project root containing manage.py")
     launcher = parser.add_mutually_exclusive_group()
     launcher.add_argument("--python", type=Path, help="Target Python path, relative to the project or absolute")

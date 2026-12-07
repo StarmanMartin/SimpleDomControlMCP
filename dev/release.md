@@ -22,7 +22,7 @@ Build and install the wheel from the SimpleDomControlMCP checkout.
 uv lock --check
 uv run --locked python -m unittest discover -s tests -v
 uv build
-uv tool install --python 3.13 ./dist/simpledomcontrol_mcp-0.1.0-py3-none-any.whl
+uv tool install --reinstall --python 3.13 ./dist/simpledomcontrol_mcp-0.1.0-py3-none-any.whl
 sdc-mcp --version
 ```
 

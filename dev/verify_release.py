@@ -32,6 +32,12 @@ def edit(root: Path, path: str, old: str, new: str) -> None:
     target.write_text(text.replace(old, new, 1), encoding="utf-8")
 
 
+def first(items, description: str):
+    for item in items:
+        return item
+    raise AssertionError(f"MCP returned no {description}")
+
+
 async def call(client: ClientSession, tool: str, **arguments) -> dict:
     result = await client.call_tool(tool, arguments)
     assert not result.isError and result.structuredContent is not None, (tool, result)
@@ -46,7 +52,7 @@ async def passed(client: ClientSession, tool: str, **arguments) -> dict:
 
 async def scaffold(client: ClientSession, project: Path) -> tuple[dict, str]:
     result = await passed(client, "new_controller", app="catalog", name="review_page")
-    test_file = next(path for path in result["files"]["created"] if path.endswith(".test.js"))
+    test_file = first((path for path in result["files"]["created"] if path.endswith(".test.js")), "generated Jest test")
     await passed(client, "new_model", app="catalog", name="BookReview")
     project_map = await call(client, "project_overview", app="catalog")
     assert "review-page" in {item["tag"] for item in project_map["controllers"]}, project_map
@@ -115,7 +121,7 @@ async def verify(client: ClientSession, project: Path, node_modules: Path) -> No
         ("models", ("SdcMeta", "permissions")),
         ("testing", ("sdc_agent check", "sdc_agent build")),
     ):
-        uri = next(uri for uri in knowledge["guidance"] if uri.endswith(f"/{topic}"))
+        uri = first((uri for uri in knowledge["guidance"] if uri.endswith(f"/{topic}")), f"{topic} guidance")
         resource = await client.read_resource(AnyUrl(uri))
         assert all(term.lower() in resource.contents[0].text.lower() for term in terms), uri
 
@@ -132,8 +138,10 @@ async def verify(client: ClientSession, project: Path, node_modules: Path) -> No
     edit(project, controller["js"], f'this.contentUrl = "{url}"', 'this.contentUrl = "/sdc_view/wrong"')
     check = await call(client, "sdc_check")
     assert not check["ok"] and check["exit_code"] != 0, check
-    finding = next(item for item in check["findings"] if "contentUrl" in item["message"])
+    finding = first((item for item in check["findings"] if "contentUrl" in item["message"]), "contentUrl finding")
     assert finding["file"] == controller["js"] and finding["line"], finding
+    reported_line = (project / finding["file"]).read_text(encoding="utf-8").splitlines()[finding["line"] - 1]
+    assert "this.contentUrl" in reported_line, (finding, reported_line)
     edit(project, finding["file"], 'this.contentUrl = "/sdc_view/wrong"', finding["fix"].removeprefix("set "))
     await passed(client, "sdc_check")
     print("Diagnosis: fixed the controller using the file, line, and suggested edit from MCP.", flush=True)
@@ -141,7 +149,7 @@ async def verify(client: ClientSession, project: Path, node_modules: Path) -> No
     await passed(client, "sdc_build")
     tests = await passed(client, "sdc_test", mode="all")
     assert [run["status"] for run in tests["runs"]] == ["passed", "passed"], tests
-    jest = next(run for run in tests["runs"] if run["name"] == "test-js")
+    jest = first((run for run in tests["runs"] if run["name"] == "test-js"), "Jest run")
     log = project / jest["logs"][0]
     assert "calls Django and displays the review count" in log.read_text(encoding="utf-8"), jest
     print("Verification: production assets built and Django and Jest passed, including the live server call.", flush=True)
@@ -150,19 +158,28 @@ async def verify(client: ClientSession, project: Path, node_modules: Path) -> No
 async def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--server", required=True, help="Absolute path to the uv-installed sdc-mcp executable")
-    parser.add_argument("--target-python", required=True, help="Django interpreter with the published SDC wheel installed")
+    parser.add_argument("--target-python", type=Path, required=True, help="Django interpreter with the published SDC wheel installed")
     parser.add_argument("--node-modules", type=Path, required=True, help="Node dependencies for a compatible SDC project")
+    parser.add_argument("--timeout", type=int, default=120, help="Per-command timeout of the MCP server in seconds (default: 120)")
     args = parser.parse_args()
+    if not __debug__:
+        parser.error("the checks use assert statements. Run the script without -O.")
+    if args.timeout <= 0:
+        parser.error("--timeout must be positive")
     node_modules = args.node_modules.resolve(strict=True)
+    # Keep the venv symlink (no resolve) but make the path independent of the temporary project's cwd.
+    target_python = str(args.target_python.expanduser().absolute())
     with tempfile.TemporaryDirectory(prefix="sdc-mcp-release-") as directory:
         root = Path(directory).resolve()
-        prepare_project(root, args.target_python)
+        prepare_project(root, target_python)
         params = StdioServerParameters(
             command=args.server,
-            args=["--project", str(root), "--python", args.target_python, "--timeout", "120"],
+            args=["--project", str(root), "--python", target_python, "--timeout", str(args.timeout)],
             env={"PATH": os.environ["PATH"]},
         )
-        async with asyncio.timeout(240):
+        # About 20 MCP calls each run up to --timeout; sdc_init, sdc_build and sdc_test dominate.
+        # Leave room for them so the session is not cancelled before a call reports its own timeout.
+        async with asyncio.timeout(args.timeout * 8):
             async with stdio_client(params) as streams:
                 async with ClientSession(*streams) as client:
                     response = await client.initialize()
