@@ -53,7 +53,7 @@ Let the agent create and update SDC features through the same generators and man
 
 - **State** — Implemented and verified locally
 - **Branch** — `m3/controller-and-model-workflows`
-- **PR** — Pending
+- **PR** — [#2](https://github.com/StarmanMartin/SimpleDomControlMCP/pull/2)
 
 ### Work packages
 
