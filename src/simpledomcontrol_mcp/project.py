@@ -1,0 +1,151 @@
+import json
+import os
+import subprocess
+from dataclasses import dataclass
+from pathlib import Path
+
+
+_VERSION_PROBE = """
+import json
+from importlib.metadata import PackageNotFoundError, version
+
+versions = {}
+for name in ("Django", "SimpleDomControl"):
+    try:
+        versions[name] = version(name)
+    except PackageNotFoundError:
+        versions[name] = None
+print(json.dumps(versions))
+"""
+
+
+class ProjectError(Exception):
+    """An error the user can act on in the configured project."""
+
+
+@dataclass(frozen=True)
+class CommandResult:
+    exit_code: int
+    stdout: str
+    stderr: str
+
+
+@dataclass(frozen=True)
+class ProjectStatus:
+    project_root: str
+    python: str
+    django_version: str | None
+    sdc_version: str | None
+    sdc_initialized: bool | None
+    installation_check: CommandResult | None
+    hint: str | None
+
+
+def _run(arguments: list[str], root: Path, timeout: int, description: str) -> CommandResult:
+    env = os.environ.copy()
+    # Use the selected project's Python paths and let manage.py set its default.
+    for name in ("VIRTUAL_ENV", "PYTHONHOME", "PYTHONPATH", "DJANGO_SETTINGS_MODULE"):
+        env.pop(name, None)
+
+    try:
+        result = subprocess.run(
+            arguments,
+            cwd=root,
+            env=env,
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=timeout,
+            check=False,
+        )
+    except subprocess.TimeoutExpired as exc:
+        unit = "second" if timeout == 1 else "seconds"
+        raise ProjectError(f"{description} timed out after {timeout} {unit} in {root}.") from exc
+    except OSError as exc:
+        raise ProjectError(f"Could not run {arguments[0]} in {root}. {exc}") from exc
+    return CommandResult(result.returncode, result.stdout.strip(), result.stderr.strip())
+
+
+@dataclass(frozen=True)
+class Project:
+    root: Path
+    python: Path
+    timeout: int
+
+    @classmethod
+    def configure(cls, root: Path, python: Path | None, use_uv: bool, timeout: int) -> "Project":
+        root = root.expanduser().resolve()
+        if not (root / "manage.py").is_file():
+            raise ProjectError(f"No manage.py found in {root}. Point --project at the Django project root.")
+
+        if use_uv:
+            if not (root / "pyproject.toml").is_file():
+                raise ProjectError(f"No pyproject.toml found in {root}. Use --python for a non-uv project.")
+            result = _run(
+                [
+                    "uv", "run", "--project", str(root), "--no-sync", "--no-active",
+                    "--no-python-downloads", "python", "-c", "import sys; print(sys.executable)",
+                ],
+                root,
+                timeout,
+                "uv interpreter selection",
+            )
+            if result.exit_code != 0:
+                details = result.stderr or result.stdout
+                raise ProjectError(f"Could not select the uv interpreter in {root}. Run uv sync there. {details}")
+            python = Path(result.stdout)
+        elif python is None:
+            executable = "Scripts/python.exe" if os.name == "nt" else "bin/python"
+            python = root / ".venv" / executable
+        else:
+            # Keep the executable symlink so Python sees the virtual environment.
+            python = root / python.expanduser()
+
+        if not python.is_file() or not os.access(python, os.X_OK):
+            raise ProjectError(f"No executable Python found at {python}. Set --python to the target interpreter.")
+        return cls(root, python, timeout)
+
+    def _manage(self, command: str) -> CommandResult:
+        return _run(
+            [str(self.python), "manage.py", command, "--no-color"],
+            self.root,
+            self.timeout,
+            f"manage.py {command}",
+        )
+
+    def django_check(self) -> CommandResult:
+        return self._manage("check")
+
+    def status(self) -> ProjectStatus:
+        result = _run([str(self.python), "-c", _VERSION_PROBE], self.root, self.timeout, "Package version check")
+        if result.exit_code != 0:
+            raise ProjectError(f"Could not read package versions using {self.python}. {result.stderr or result.stdout}")
+        try:
+            versions = json.loads(result.stdout.splitlines()[-1])
+        except (IndexError, ValueError) as exc:
+            raise ProjectError(
+                f"Could not read package versions using {self.python}. Check the target interpreter."
+            ) from exc
+
+        django_version = versions["Django"]
+        sdc_version = versions["SimpleDomControl"]
+        check = None
+        initialized = None
+        hint = None
+        if not django_version or not sdc_version:
+            initialized = False
+            missing = " and ".join(name for name, version in versions.items() if not version)
+            hint = f"Install {missing} in the target Python environment or choose the correct --python."
+        else:
+            check = self._manage("sdc_is_installed")
+            diagnostics = check.stderr.lower()
+            if check.exit_code == 0:
+                initialized = True
+            elif "sdc is not installed" in diagnostics or "unknown command: 'sdc_is_installed'" in diagnostics:
+                initialized = False
+                hint = "Initialize SDC from the project root using the target Python and manage.py sdc_init."
+            else:
+                hint = "Could not determine whether SDC is initialized. Check the management command output."
+
+        return ProjectStatus(str(self.root), str(self.python), django_version, sdc_version, initialized, check, hint)
