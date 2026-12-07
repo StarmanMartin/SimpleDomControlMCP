@@ -7,8 +7,9 @@ from typing import Any
 from mcp.server.fastmcp import FastMCP
 from mcp.server.fastmcp.exceptions import ToolError
 
-from . import discovery, knowledge
+from . import discovery, knowledge, workflows
 from .project import CommandResult, Project, ProjectError, ProjectStatus
+from .workflows import MigrationStatus, WorkflowResult
 
 
 def _call[Result](action: Callable[..., Result], *args) -> Result:
@@ -26,6 +27,8 @@ def create_server(project: Project) -> FastMCP:
             "and whether SDC is initialized. Use project_overview to find controllers and models, then "
             "project_where for their paths and optional project code. Call project_knowledge for available "
             "guidance and app documentation, and read the matching sdc:// resource before editing. "
+            "Use new_controller and new_model to scaffold SDC features. Generate migration files with "
+            "migrations_generate and use migrations_status before applying them to a database. "
             "Use django_check to run Django's system checks."
         ),
     )
@@ -59,6 +62,55 @@ def create_server(project: Project) -> FastMCP:
     def project_describe(name: str) -> dict[str, str]:
         """Look up a view, controller or model in the project's generated teaching index."""
         return _call(knowledge.project_teaching, project, name)
+
+    @server.tool()
+    def new_controller(app: str, name: str, mixins: list[str] | None = None) -> WorkflowResult:
+        """Scaffold a controller pair in a project app using sdc_agent new-controller. Use a snake_case name."""
+        return _call(workflows.new_controller, project, app, name, mixins or [])
+
+    @server.tool()
+    def new_model(app: str, name: str) -> WorkflowResult:
+        """Scaffold an SdcModel, forms, and templates using sdc_agent new-model. Use a CamelCase class name."""
+        return _call(workflows.new_model, project, app, name)
+
+    @server.tool()
+    def sdc_init(update: bool = False, replace_existing: bool = False) -> WorkflowResult:
+        """Scaffold SDC in Django with sdc_core registered. Set update for existing SDC projects.
+
+        This command can rewrite integration files, including ASGI. Set replace_existing to answer yes
+        when the command asks to overwrite an existing file.
+        """
+        return _call(workflows.initialize, project, update, replace_existing)
+
+    @server.tool()
+    def sdc_make_model_js() -> WorkflowResult:
+        """Regenerate JavaScript model classes from the current Django model schema."""
+        return _call(workflows.make_model_js, project)
+
+    @server.tool()
+    def sdc_update_url() -> WorkflowResult:
+        """Regenerate client controller content URLs after Django routes change."""
+        return _call(workflows.update_urls, project)
+
+    @server.tool()
+    def sdc_update_links() -> WorkflowResult:
+        """Refresh generated SDC asset, test, and template links and organizer imports."""
+        return _call(workflows.update_links, project)
+
+    @server.tool()
+    def migrations_generate(app: str | None = None, dry_run: bool = False) -> WorkflowResult:
+        """Generate Django migration files for one app or all apps. Set dry_run to preview the changes."""
+        return _call(workflows.migrations_generate, project, app, dry_run)
+
+    @server.tool()
+    def migrations_status(database: str = "default", app: str | None = None) -> MigrationStatus:
+        """List applied and pending Django migrations for a configured database alias and an optional app."""
+        return _call(workflows.migrations_status, project, database, app)
+
+    @server.tool()
+    def migrations_apply(database: str, app: str | None = None) -> WorkflowResult:
+        """Apply pending migrations to an explicit Django database alias. This changes that database."""
+        return _call(workflows.migrations_apply, project, database, app)
 
     for topic, (title, _, _) in knowledge.GUIDANCE.items():
         server.resource(

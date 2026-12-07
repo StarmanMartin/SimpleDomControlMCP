@@ -2,8 +2,9 @@ import json
 import os
 import re
 import subprocess
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
+from threading import Lock
 
 
 _VERSION_PROBE = """
@@ -73,6 +74,7 @@ class Project:
     root: Path
     python: Path
     timeout: int
+    write_lock: Lock = field(default_factory=Lock, init=False, repr=False, compare=False)
 
     @classmethod
     def configure(cls, root: Path, python: Path | None, use_uv: bool, timeout: int) -> "Project":
