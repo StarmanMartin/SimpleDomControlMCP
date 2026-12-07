@@ -45,6 +45,9 @@ The server runs the target project's Django code with the permissions of the MCP
 | `migrations_generate` | Generate migration files with `makemigrations`. Use `dry_run: true` to preview. |
 | `migrations_status` | List applied and pending migrations with `showmigrations` for a database alias. |
 | `migrations_apply` | Apply pending migrations with `migrate` to an explicit database alias. Django may also apply migration dependencies. |
+| `sdc_check` | Run `sdc_agent check --json` and return findings with project-relative paths, line numbers, and suggested fixes. |
+| `sdc_test` | Run `sdc_agent test` with `mode` set to `django`, `jest`, or `all`. Pass positional labels or paths in `targets` when selecting a single suite. |
+| `sdc_build` | Run the production asset build with `sdc_agent build` and return its summary, errors, and log path. |
 
 ## Discover and understand an SDC feature
 
@@ -52,7 +55,7 @@ The server runs the target project's Django code with the permissions of the MCP
 2. Call `project_overview` to find the controller tag and model name. Pass them to `project_where`, for example `{"names": ["book-edit", "Book"], "show_code": true}`. Discovery uses `sdc_agent overview` and `sdc_agent where`.
 3. Read the corresponding `sdc://guidance/controllers`, `sdc://guidance/models`, or `sdc://guidance/navigation` resource. These resources use the target environment's SDC agent kit. The kit is required for framework guidance.
 4. Read the app URI from `project_knowledge` for descriptions from its `SDC_SKILL.json`. Read `sdc://knowledge/project` for existing project teaching data or Markdown. The app resources identify their source and entries that lack descriptions.
-5. Read `sdc://guidance/testing` for the SDC checks, Django and Jest test workflows, and asset builds. Use `django_check` for Django's checks.
+5. Read `sdc://guidance/testing` for SDC test and build guidance. Use `sdc_check`, `sdc_test`, and `sdc_build` to verify your changes. Use `django_check` for Django's own checks.
 
 ## Scaffold a feature
 
@@ -61,3 +64,9 @@ The server runs the target project's Django code with the permissions of the MCP
 3. Before applying migrations, review the generated files and call `migrations_status` with the intended database alias. Pass that alias explicitly to `migrations_apply`. Call `migrations_status` again to verify.
 
 File-changing tools report the paths created, changed, or removed during the command. If `ok` is false, review the diagnostics and any reported changes before retrying. SDC generators can write files before failing. `sdc_init` can rewrite integration files, including ASGI. Its `replace_existing` option controls the answers to overwrite prompts.
+
+## Read verification results
+
+- `sdc_check` returns findings even when the command exits nonzero. Set `strict: true` to fail on missing documentation.
+- Inspect `runs` from `sdc_test` and `sdc_build` for `passed`, `failed`, or `skipped`. A skipped suite leaves `ok` false even if the command exits zero. Failure details and project-relative log paths are included when available.
+- Jest and builds need the project's Node dependencies. Jest uses SDC's test database and local server. If the test server reports an occupied port, resolve the conflict before retrying. Configure a longer server `--timeout` for test runs or builds that take more than 30 seconds.

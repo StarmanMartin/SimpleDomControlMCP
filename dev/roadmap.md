@@ -70,17 +70,19 @@ Let the agent create and update SDC features through the same generators and man
 **Description**  
 Help the agent verify its changes, understand failures, and retry the relevant check.
 
-**State** — Planned  
-**Branch** — `m4/verification-workflows` (proposed)  
-**PR** — Pending
+- **State** — Implemented and verified locally
+- **Branch** — `m4/verification-workflows`
+- **PR** — Pending
 
 ### Work packages
 
-- [ ] **WP4.1** Wrap `sdc_agent check --json` and preserve structured findings even when the command exits nonzero. Return the file, line, and suggested fix where available.
-- [ ] **WP4.2** Wrap `sdc_agent test` and `sdc_agent build` for Django tests, app Jest tests, and asset builds. Return concise summaries, project-local log references, and recovery guidance for missing Node dependencies or a busy Jest server port.
-- [ ] **WP4.3** Test the MCP tool contracts against a disposable SDC project. Cover successful calls, unsupported commands, failed checks, timeouts, and command output that includes warnings.
+- [x] **WP4.1** Wrap `sdc_agent check --json` and preserve structured findings even when the command exits nonzero. Return the file, line, and suggested fix where available.
+- [x] **WP4.2** Wrap `sdc_agent test` and `sdc_agent build` for Django tests, app Jest tests, and asset builds. Return concise summaries, project-local log references, and recovery guidance for missing Node dependencies or a busy Jest server port.
+- [x] **WP4.3** Test the MCP tool contracts against a disposable SDC project. Cover successful calls, unsupported commands, failed checks, timeouts, and command output that includes warnings.
 
 **Exit criterion** — An agent can locate and fix a planted controller problem, rerun the affected tests, and verify that the assets build.
+
+**Verification** — A stdio client found a planted controller URL mismatch from its path, line, and suggested fix. It received details and log paths for failing Django and Jest tests and a Webpack syntax error. After the fixes, the check, tests, and production build passed. Separate checks covered strict documentation checks, skipped suites, an occupied Jest port, missing `sdc_agent`, timeouts, and warnings alongside JSON findings.
 
 ## M5 — Agent evaluation and initial release
 

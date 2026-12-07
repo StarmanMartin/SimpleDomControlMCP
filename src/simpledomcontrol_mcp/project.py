@@ -1,7 +1,9 @@
 import json
 import os
 import re
+import signal
 import subprocess
+from contextlib import suppress
 from dataclasses import dataclass, field
 from pathlib import Path
 from threading import Lock
@@ -23,6 +25,10 @@ print(json.dumps(versions))
 
 class ProjectError(Exception):
     """An error the user can act on in the configured project."""
+
+
+class ProjectTimeoutError(ProjectError):
+    """A project command exceeded the configured time limit."""
 
 
 @dataclass(frozen=True)
@@ -49,24 +55,46 @@ def _run(arguments: list[str], root: Path, timeout: int, description: str) -> Co
     for name in ("VIRTUAL_ENV", "PYTHONHOME", "PYTHONPATH", "DJANGO_SETTINGS_MODULE"):
         env.pop(name, None)
 
+    separate_group = os.name == "posix"
     try:
-        result = subprocess.run(
+        with subprocess.Popen(
             arguments,
             cwd=root,
             env=env,
             stdin=subprocess.DEVNULL,
-            capture_output=True,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
             encoding="utf-8",
             errors="replace",
-            timeout=timeout,
-            check=False,
-        )
-    except subprocess.TimeoutExpired as exc:
-        unit = "second" if timeout == 1 else "seconds"
-        raise ProjectError(f"{description} timed out after {timeout} {unit} in {root}.") from exc
+            start_new_session=separate_group,
+        ) as process:
+            try:
+                stdout, stderr = process.communicate(timeout=timeout)
+            except subprocess.TimeoutExpired as exc:
+                # sdc_agent starts test and build subprocesses. Stop the group on POSIX
+                # so ordinary children do not keep running after the MCP call has ended.
+                if separate_group:
+                    with suppress(ProcessLookupError):
+                        os.killpg(process.pid, signal.SIGKILL)
+                else:
+                    process.kill()
+                unit = "second" if timeout == 1 else "seconds"
+                raise ProjectTimeoutError(f"{description} timed out after {timeout} {unit} in {root}.") from exc
+            return CommandResult(process.returncode, stdout.strip(), stderr.strip())
     except OSError as exc:
         raise ProjectError(f"Could not run {arguments[0]} in {root}. {exc}") from exc
-    return CommandResult(result.returncode, result.stdout.strip(), result.stderr.strip())
+
+
+def project_relative_path(root: Path, value: str | None) -> str | None:
+    if not value:
+        return None
+    try:
+        relative = (root / value).resolve().relative_to(root)
+    except (OSError, RuntimeError, ValueError):
+        return None
+    if {"site-packages", ".venv"} & set(relative.parts):
+        return None
+    return relative.as_posix()
 
 
 @dataclass(frozen=True)
@@ -110,11 +138,12 @@ class Project:
         return cls(root, python, timeout)
 
     def manage(self, command: str, *arguments: str) -> CommandResult:
+        operation = " ".join((command, *arguments[:1])) if command == "sdc_agent" else command
         return _run(
             [str(self.python), "manage.py", command, "--no-color", *arguments],
             self.root,
             self.timeout,
-            f"manage.py {command}",
+            f"manage.py {operation}",
         )
 
     def manage_json(self, command: str, *arguments: str, expected: tuple[str, ...]) -> dict:
