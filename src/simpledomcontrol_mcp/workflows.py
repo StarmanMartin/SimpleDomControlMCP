@@ -8,7 +8,10 @@ from pathlib import Path
 from .project import CommandResult, Project, ProjectError
 
 
-_SKIP_DIRECTORIES = {".git", ".venv", "node_modules", "__pycache__", ".pytest_cache"}
+# Matches the directories sdc_agent skips when it reports changed files, plus test caches.
+_SKIP_DIRECTORIES = {
+    ".git", ".venv", "node_modules", "__pycache__", ".pytest_cache", ".sdc_agent", ".idea", "static", "www", "media",
+}
 
 
 @dataclass(frozen=True)
@@ -49,7 +52,8 @@ def _snapshot(root: Path) -> dict:
                     continue
                 else:
                     state = (info.st_mode, info.st_size, info.st_mtime_ns)
-            except FileNotFoundError:
+            except OSError:
+                # Removed during the walk or not readable: the command result matters more than this entry.
                 continue
             files[path.relative_to(root).as_posix()] = state
     return files
@@ -88,7 +92,11 @@ def _run(
         elif command[0] == "sdc_agent":
             next_steps.append("Use project_where to inspect any registered scaffold and review the listed project files.")
         elif command[0] == "sdc_init":
-            next_steps.append("Make sure sdc_core is listed in INSTALLED_APPS so Django provides sdc_init.")
+            diagnostics = f"{result.stderr} {result.stdout}".lower() if result else ""
+            if "unknown command" in diagnostics:
+                next_steps.append("Make sure sdc_core is listed in INSTALLED_APPS so Django provides sdc_init.")
+            elif "initialized already" in diagnostics:
+                next_steps.append("SDC is already initialized. Call sdc_init with update true to update the setup.")
     return WorkflowResult(list(command), ok, result, error, files, next_steps, database)
 
 
@@ -111,12 +119,21 @@ def _check_artifacts(project: Project, paths: tuple[Path, ...]) -> None:
         raise ProjectError(f"Scaffold paths already exist: {', '.join(existing)}. Inspect those paths before retrying.")
 
 
+def _tag_name(name: str) -> str:
+    """The custom element tag sdc_cc derives from a snake_case controller name."""
+    first, *rest = name.split("_")
+    camel = first + "".join(part.title() for part in rest)
+    hyphenated = re.sub(r"(.)([A-Z][a-z]+)", r"\1-\2", camel)
+    return re.sub(r"([a-z0-9])([A-Z])", r"\1-\2", hyphenated).lower()
+
+
 def new_controller(project: Project, app: str, name: str, mixins: list[str]) -> WorkflowResult:
     app_path = _local_app(project, app)
     if not re.fullmatch(r"[a-z][a-z0-9]*(?:_[a-z0-9]+)*", name):
         raise ProjectError("Use a snake_case controller name, for example book_list.")
     if any(not re.fullmatch(r"[a-z][a-z0-9_-]*", mixin) for mixin in mixins):
         raise ProjectError("Provide mixin tags, for example sdc-auto-submit.")
+    tag = _tag_name(name)
 
     def preflight() -> None:
         _check_artifacts(project, (
@@ -126,13 +143,20 @@ def new_controller(project: Project, app: str, name: str, mixins: list[str]) -> 
         data = project.manage_json("sdc_agent", "overview", "--json", expected=("controllers",))
         view_class = "".join(part.title() for part in name.split("_"))
         for item in data["controllers"]:
-            if item["app"] == app and (item["name"] == name or item["view_class"].endswith(f".{view_class}")):
-                where = item.get("url") or f"{app}/sdc_views.py"
+            # Tags are global custom elements, so a tag in any app conflicts.
+            same_app = item["app"] == app and (item["name"] == name or item["view_class"].endswith(f".{view_class}"))
+            if same_app or item["tag"] == tag:
+                where = item.get("url") or f"{item['app']}/sdc_views.py"
                 raise ProjectError(f"Controller {name!r} conflicts with {item['tag']!r} at {where}. Use project_where.")
+        # sdc_cc silently drops mixins it does not know, so reject them before scaffolding.
+        known = {item["tag"] for item in data["controllers"]}
+        unknown = [mixin for mixin in mixins if mixin.replace("_", "-") not in known]
+        if unknown:
+            raise ProjectError(f"Unknown mixin controllers: {', '.join(unknown)}. Use project_overview to list tags.")
 
     mixin_args = (f"--mixins={','.join(mixins)}",) if mixins else ()
     return _run(project, ("sdc_agent", "new-controller", app, name, *mixin_args), [
-        f"Use project_where with {name.replace('_', '-')!r} to locate the generated view, template and client controller.",
+        f"Use project_where with {tag!r} to locate the generated view, template and client controller.",
         "Read sdc://guidance/controllers before editing. Run django_check and follow sdc://guidance/testing to build assets.",
     ], preflight=preflight)
 
@@ -148,8 +172,13 @@ def new_model(project: Project, app: str, name: str) -> WorkflowResult:
             app_path / "templates" / app / "models" / name,
         ))
         data = project.manage_json("sdc_agent", "overview", "--json", expected=("models",))
-        if any(item["app"] == app and item["name"].casefold() == name.casefold() for item in data["models"]):
-            raise ProjectError(f"Model {name!r} already exists in {app!r}. Use project_where to inspect it.")
+        # SDC resolves models by case-insensitive class name across all apps.
+        for item in data["models"]:
+            if item["name"].casefold() == name.casefold():
+                raise ProjectError(
+                    f"Model {item['name']!r} already exists in {item['app']!r}. SDC model names are unique across "
+                    "apps. Use project_where to inspect it."
+                )
 
     return _run(project, ("sdc_agent", "new-model", app, name), [
         f"Use project_where with {name!r} to find the model, forms, and templates.",
@@ -193,8 +222,8 @@ def _app_args(app: str | None) -> tuple[str, ...]:
 
 
 def _database_arg(database: str) -> str:
-    if not database.strip():
-        raise ProjectError("Provide a configured Django database alias, for example default.")
+    if not database or database != database.strip():
+        raise ProjectError("Provide a configured Django database alias without spaces, for example default.")
     return f"--database={database}"
 
 
