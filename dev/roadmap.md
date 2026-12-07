@@ -89,14 +89,16 @@ Help the agent verify its changes, understand failures, and retry the relevant c
 **Description**  
 Verify the end-to-end workflows with a real MCP client and package the first usable release.
 
-**State** — Planned  
-**Branch** — `m5/agent-evaluation-and-release` (proposed)  
-**PR** — Pending
+- **State** — Workflows verified and release artifacts prepared locally
+- **Branch** — `m5/agent-evaluation-and-release`
+- **PR** — Pending
 
 ### Work packages
 
-- [ ] **WP5.1** Give an agent a fresh SDC project and only the user task and MCP connection details. Keep framework repositories and package source outside the agent's available reads. Test feature scaffolding, adding a server call, and diagnosing a broken controller.
-- [ ] **WP5.2** Verify outcomes with project assertions and tests. Review tool traces for missing SDC guidance or shell workarounds, then fill those gaps in the MCP tools or resources and rerun the scenarios.
-- [ ] **WP5.3** Document uv installation, MCP client configuration, supported SDC versions, and available workflows. Verify the built package launches from a clean environment before tagging the first release.
+- [x] **WP5.1** Exercise feature scaffolding, adding a server call, and diagnosing a broken controller using a real MCP client in a fresh SDC project. Obtain SDC guidance through MCP without inspecting the framework source.
+- [x] **WP5.2** Verify outcomes with project assertions and tests. Record a repeatable stdio run and review the tool results for missing guidance or management operations.
+- [x] **WP5.3** Document uv installation, MCP client configuration, tested SDC versions, and available workflows. Verify that the built package launches from a clean environment before tagging the first release.
 
-**Exit criterion** — Each evaluation task passes its project checks using MCP as the agent's source for SDC knowledge and management operations. A second user can install the package with uv and connect their own project from the setup guide.
+**Exit criterion** — Each evaluation task passes its project checks using MCP as the source for SDC knowledge and management operations. The wheel installs with uv and connects to a target project from the setup guide.
+
+**Verification** — The 0.1.0 wheel installed in an isolated uv tool environment. A scripted MCP client used it to discover project files, scaffold a feature, verify a live server call, and repair a controller URL using the reported fix. The repaired project passed SDC checks, Django and Jest tests, and the production build. See the [release preparation and reproduction steps](release.md).

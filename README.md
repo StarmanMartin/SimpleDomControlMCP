@@ -2,11 +2,41 @@
 
 SimpleDomControlMCP is a local Python MCP server for developing an existing Django project built with SimpleDomControl (SDC). The [roadmap](dev/roadmap.md) tracks the planned workflows.
 
+## Install with uv
+
+Use Python 3.13 or newer for the MCP server. Version 0.1.0 was verified on Linux with Python 3.13, Django 6.1.4, and SimpleDomControl 0.171.1. Discovery, scaffolding, and SDC verification tools require the target's `sdc_agent` command. Framework guidance uses the target's SDC agent kit. Node dependencies are needed in the target project for Jest and asset builds.
+
+Install from the 0.1.0 wheel. If you have the checkout, build the wheel with `uv build` first and use the file in `dist/`.
+
+```sh
+uv tool install --python 3.13 /path/to/simpledomcontrol_mcp-0.1.0-py3-none-any.whl
+sdc-mcp --version
+```
+
+Use `uv tool dir --bin` to find the executable if it is outside your shell or MCP client's PATH. [uv tool installation guide](https://docs.astral.sh/uv/guides/tools/)
+
 ## Connect a project
 
-From this directory, run `uv sync --locked` to install the MCP server. The target Django project needs its own environment with its dependencies already installed. Point `--project` at the directory containing its `manage.py`.
+The target Django project needs its own Python environment with its dependencies already installed. Point `--project` at the directory containing its `manage.py`. Configure your MCP client to launch the installed server over stdio. This example uses a target project with a `.venv` in its root. Substitute your absolute paths.
 
-Configure your MCP client to launch the server over stdio. This example uses a target project with a `.venv` in its root. Substitute your absolute paths.
+```json
+{
+  "mcpServers": {
+    "sdc-dev": {
+      "command": "/path/to/uv-tool-bin/sdc-mcp",
+      "args": ["--project", "/path/to/django-project"]
+    }
+  }
+}
+```
+
+For a uv-managed Django project, add `--uv` to the server arguments. The server asks uv to select the target interpreter without syncing dependencies. For a virtual environment stored elsewhere, add `--python /path/to/venv/bin/python`. Increase `--timeout` if project startup or verification commands need more than 30 seconds. Once connected, call `project_status` and `project_knowledge` to check the project's installation and available commands.
+
+The server runs the target Django code with the permissions of the MCP client. Use a project you trust.
+
+### Run from a checkout
+
+From the SimpleDomControlMCP checkout, run `uv sync --locked`. Use this launch configuration to run the checkout over stdio.
 
 ```json
 {
@@ -21,10 +51,6 @@ Configure your MCP client to launch the server over stdio. This example uses a t
   }
 }
 ```
-
-For a uv-managed Django project, add `--uv` to the server arguments. The server asks uv to select the target interpreter without syncing dependencies. For a virtual environment stored elsewhere, add `--python /path/to/venv/bin/python`. Increase `--timeout` if project startup needs more than 30 seconds.
-
-The server runs the target project's Django code with the permissions of the MCP client. Use a project you trust.
 
 ## Available tools
 
