@@ -72,7 +72,7 @@ Help the agent verify its changes, understand failures, and retry the relevant c
 
 - **State** — Implemented and verified locally
 - **Branch** — `m4/verification-workflows`
-- **PR** — Pending
+- **PR** — [#3](https://github.com/StarmanMartin/SimpleDomControlMCP/pull/3)
 
 ### Work packages
 
