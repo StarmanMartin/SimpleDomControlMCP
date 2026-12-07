@@ -70,6 +70,8 @@ def app_skill(project: Project, app: str) -> dict:
 
 
 def project_teaching(project: Project, name: str | None = None) -> dict:
-    if name is not None and not name.strip():
-        raise ProjectError("Provide a view, controller tag, or model name from sdc://knowledge/project.")
+    if name is not None:
+        name = name.strip()
+        if not name:
+            raise ProjectError("Provide a view, controller tag, or model name from sdc://knowledge/project.")
     return _probe(project, "project", name)

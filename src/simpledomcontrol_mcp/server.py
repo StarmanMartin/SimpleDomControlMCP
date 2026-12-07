@@ -25,7 +25,8 @@ def create_server(project: Project) -> FastMCP:
             "Use project_status to check the configured Django project, its installed SDC version, "
             "and whether SDC is initialized. Use project_overview to find controllers and models, then "
             "project_where for their paths and optional project code. Call project_knowledge for available "
-            "guidance and app documentation, and read the matching sdc:// resource before editing."
+            "guidance and app documentation, and read the matching sdc:// resource before editing. "
+            "Use django_check to run Django's system checks."
         ),
     )
 
@@ -60,7 +61,13 @@ def create_server(project: Project) -> FastMCP:
         return _call(knowledge.project_teaching, project, name)
 
     for topic, (title, _, _) in knowledge.GUIDANCE.items():
-        server.resource(f"sdc://guidance/{topic}", name=topic, title=title, mime_type="text/markdown")(
+        server.resource(
+            f"sdc://guidance/{topic}",
+            name=topic,
+            title=title,
+            description=f"{title}, from the target's SDC agent kit.",
+            mime_type="text/markdown",
+        )(
             partial(knowledge.guidance, project, topic)
         )
 

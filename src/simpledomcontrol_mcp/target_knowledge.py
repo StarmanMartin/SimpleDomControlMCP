@@ -94,7 +94,9 @@ def _project_knowledge(selection):
     data_file = getattr(settings, "SDC_AI_SKILL_DATA_FILE", None) or "SDC_SKILL.data.json"
     data_path = _project_artifact(root, base / data_file)
     if data_path and data_path.is_file():
-        data, _problem = skill_data.read_skill_data_file()
+        data, problem = skill_data.read_skill_data_file()
+        if data is None and selection:
+            return {"problem": f"Could not use the project teaching data: {problem}"}
         if data is not None:
             source = data_path.relative_to(root).as_posix()
             if selection:
@@ -124,4 +126,4 @@ def report(operation, selection):
         data = _app_skill(selection)
     else:
         data = _project_knowledge(selection)
-    print(json.dumps({"knowledge": data}, ensure_ascii=False))
+    print(json.dumps({"knowledge": data}))

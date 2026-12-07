@@ -54,7 +54,15 @@ def where(project: Project, names: list[str], show_code: bool) -> dict:
         raise ProjectError("Provide controller tags or model names, for example book-list or Book.")
 
     flags = ["--json", "--show"] if show_code else ["--json"]
-    data = project.manage_json("sdc_agent", "where", *flags, *names, expected=("controllers", "models"))
+    try:
+        data = project.manage_json("sdc_agent", "where", *flags, *names, expected=("controllers", "models"))
+    except ProjectError as exc:
+        if show_code and "unrecognized arguments: --show" in str(exc):
+            raise ProjectError(
+                "The target's sdc_agent does not support where --show. Call project_where without show_code "
+                "or update SimpleDomControl in the target environment."
+            ) from exc
+        raise
     result = {
         "controllers": [_with_project_paths(project.root, item, _CONTROLLER_PATHS) for item in data["controllers"]],
         "models": [_with_project_paths(project.root, item, _MODEL_PATHS) for item in data["models"]],
