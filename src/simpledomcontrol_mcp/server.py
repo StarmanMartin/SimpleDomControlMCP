@@ -4,11 +4,13 @@ from functools import partial
 from pathlib import Path
 from typing import Any
 
+import anyio.to_thread
 from mcp.server.fastmcp import FastMCP
 from mcp.server.fastmcp.exceptions import ToolError
 
-from . import discovery, knowledge, workflows
+from . import discovery, knowledge, verification, workflows
 from .project import CommandResult, Project, ProjectError, ProjectStatus
+from .verification import CheckResult, TestMode, VerificationResult
 from .workflows import MigrationStatus, WorkflowResult
 
 
@@ -17,6 +19,12 @@ def _call[Result](action: Callable[..., Result], *args) -> Result:
         return action(*args)
     except ProjectError as exc:
         raise ToolError(str(exc)) from exc
+
+
+async def _call_in_thread[Result](action: Callable[..., Result], *args) -> Result:
+    # FastMCP runs sync tools on its event loop. Tests and builds can take minutes,
+    # so run them in a worker thread to keep the stdio session responsive.
+    return await anyio.to_thread.run_sync(partial(_call, action, *args))
 
 
 def create_server(project: Project) -> FastMCP:
@@ -29,7 +37,8 @@ def create_server(project: Project) -> FastMCP:
             "guidance and app documentation, and read the matching sdc:// resource before editing. "
             "Use new_controller and new_model to scaffold SDC features. Generate migration files with "
             "migrations_generate and use migrations_status before applying them to a database. "
-            "Use django_check to run Django's system checks."
+            "Use sdc_check, sdc_test and sdc_build to verify the changes and inspect failed or skipped runs. "
+            "Use django_check for Django's own system checks."
         ),
     )
 
@@ -111,6 +120,27 @@ def create_server(project: Project) -> FastMCP:
     def migrations_apply(database: str, app: str | None = None) -> WorkflowResult:
         """Apply pending migrations to an explicit Django database alias. This changes that database."""
         return _call(workflows.migrations_apply, project, database, app)
+
+    @server.tool()
+    async def sdc_check(strict: bool = False) -> CheckResult:
+        """Run SDC consistency checks and return findings with files, lines, and fixes.
+
+        Set strict to fail on missing documentation. Inspect findings even when ok is false.
+        """
+        return await _call_in_thread(verification.check, project, strict)
+
+    @server.tool()
+    async def sdc_test(mode: TestMode = "django", targets: list[str] | None = None) -> VerificationResult:
+        """Run Django tests, Jest tests, or both through sdc_agent test.
+
+        Use positional test labels or paths with a single suite. Results identify failed and skipped suites.
+        """
+        return await _call_in_thread(verification.test, project, mode, targets or [])
+
+    @server.tool()
+    async def sdc_build() -> VerificationResult:
+        """Run the project's one-shot production asset build and report errors and log paths."""
+        return await _call_in_thread(verification.build, project)
 
     for topic, (title, _, _) in knowledge.GUIDANCE.items():
         server.resource(

@@ -1,28 +1,16 @@
 import re
 from pathlib import Path
 
-from .project import Project, ProjectError
+from .project import Project, ProjectError, project_relative_path
 
 
 _CONTROLLER_PATHS = ("view_file", "template", "js", "scss", "organizer")
 _MODEL_PATHS = ("file", "js_dir")
 
 
-def _project_path(root: Path, value: str | None) -> str | None:
-    if not value:
-        return None
-    try:
-        relative = (root / value).resolve().relative_to(root)
-    except (OSError, RuntimeError, ValueError):
-        return None
-    if {"site-packages", ".venv"} & set(relative.parts):
-        return None
-    return relative.as_posix()
-
-
 def _with_project_paths(root: Path, entry: dict, path_keys: tuple[str, ...]) -> dict:
     paths = {
-        key: _project_path(root, entry.get(key)) if entry.get("editable") else None
+        key: project_relative_path(root, entry.get(key)) if entry.get("editable") else None
         for key in path_keys
     }
     return {**entry, **paths}
@@ -70,7 +58,7 @@ def where(project: Project, names: list[str], show_code: bool) -> dict:
     if show_code:
         excerpts = []
         for item in data.get("code", []):
-            path = _project_path(project.root, item.get("path"))
+            path = project_relative_path(project.root, item.get("path"))
             if path:
                 excerpts.append({**item, "path": path})
         result["code"] = excerpts
