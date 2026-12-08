@@ -31,16 +31,7 @@ async def _call_in_thread[Result](action: Callable[..., Result], *args) -> Resul
 def create_server(project: Project) -> FastMCP:
     server = FastMCP(
         "SimpleDomControlMCP",
-        instructions=(
-            "Use project_status to check the configured Django project, its installed SDC version, "
-            "and whether SDC is initialized. Use project_overview to find controllers and models, then "
-            "project_where for their paths and optional project code. Call project_knowledge for available "
-            "guidance and app documentation, and read the matching sdc:// resource before editing. "
-            "Use new_controller and new_model to scaffold SDC features. Generate migration files with "
-            "migrations_generate and use migrations_status before applying them to a database. "
-            "Use sdc_check, sdc_test and sdc_build to verify the changes and inspect failed or skipped runs. "
-            "Use django_check for Django's own system checks."
-        ),
+        instructions=knowledge.instructions(),
     )
 
     @server.tool()

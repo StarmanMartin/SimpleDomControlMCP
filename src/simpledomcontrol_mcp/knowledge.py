@@ -40,6 +40,35 @@ GUIDANCE = {
 }
 
 
+PLAYBOOK = (
+    ("Something does not work (a controller does not appear, a button does nothing, a page fails)",
+     "call sdc_check first: its findings name the file, line and fix. Apply the fixes, then call sdc_check and "
+     "sdc_test again. Search the code only for problems sdc_check does not report."),
+    ("New controller (custom element such as <book-list>)",
+     "new_controller, then edit the generated view, template and client controller as its result describes. "
+     "Verify with sdc_check and sdc_test."),
+    ("New or changed data model",
+     "new_model, edit the fields, forms and permissions, then migrations_generate, migrations_apply with the "
+     "database alias and sdc_make_model_js. Verify with sdc_check."),
+    ("Change existing code",
+     "project_where with the controller tags or model names and show_code true returns the files and code."),
+)
+
+
+def instructions() -> str:
+    """The server instructions: a playbook per task and the guidance topics."""
+    steps = "\n".join(f"- {task}: {action}" for task, action in PLAYBOOK)
+    topics = "\n".join(f"- `sdc://guidance/{topic}`: {spec[0]}" for topic, spec in GUIDANCE.items())
+    return (
+        "Tools for developing the configured Django project built with SimpleDomControl (SDC). They run the "
+        "project's own SDC management commands, so do not run `manage.py sdc_*` commands in a shell.\n\n"
+        f"Start with the workflow that fits the task:\n{steps}\n\n"
+        f"SDC guidance (MCP resources, read the matching one before editing SDC code):\n{topics}\n\n"
+        "Verify changes with sdc_check, sdc_test (django, jest or all) and sdc_build; django_check runs "
+        "Django's own checks. project_knowledge lists app documentation and the target's SDC commands."
+    )
+
+
 def _probe(project: Project, operation: str, selection: str | None = None) -> dict:
     probe = Path(__file__).with_name("target_knowledge.py").read_text(encoding="utf-8")
     script = f"{probe}\nreport({operation!r}, {selection!r})"
