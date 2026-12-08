@@ -52,6 +52,12 @@ PLAYBOOK = (
      "call new_model directly: its result holds the generated code and the model guidance. Edit the fields, "
      "forms and permissions, then call model_finish with the app and the database alias (default): it "
      "generates and applies the migrations, refreshes the client models and runs sdc_check."),
+    ("Runtime MCP access or API tokens",
+     "mcp_status shows whether the endpoint is enabled, which models it exposes and the settings file to edit; "
+     "api_token_create creates a token and can write only its secret to a file."),
+    ("Documentation for the SDC AI assistant",
+     "docs_missing lists what is undocumented, with file, line and the guide on how to document it; call it "
+     "again until complete is true."),
     ("Change existing code",
      "project_where with the controller tags or model names, show_code true and guidance true returns the "
      "files, their code and the matching SDC conventions in one call."),

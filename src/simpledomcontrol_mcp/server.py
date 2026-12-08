@@ -9,7 +9,8 @@ import anyio.to_thread
 from mcp.server.fastmcp import FastMCP
 from mcp.server.fastmcp.exceptions import ToolError
 
-from . import discovery, knowledge, verification, workflows
+from . import discovery, knowledge, operations, verification, workflows
+from .operations import TokenResult
 from .project import CommandResult, Project, ProjectError, ProjectStatus
 from .verification import CheckResult, TestMode, VerificationResult
 from .workflows import MigrationStatus, ModelFinishResult, WorkflowResult
@@ -130,6 +131,32 @@ def create_server(project: Project) -> FastMCP:
     def migrations_apply(database: str, app: str | None = None) -> WorkflowResult:
         """Apply pending migrations to an explicit Django database alias. This changes that database."""
         return _call(workflows.migrations_apply, project, database, app)
+
+    @server.tool()
+    def api_token_create(
+        user: str, name: str, privileges: list[str], days: int | None = None, secret_file: str | None = None
+    ) -> TokenResult:
+        """Create an API token for the SDC REST API and runtime MCP endpoint (manage.py sdc_tokens create).
+
+        privileges: e.g. ["model:Book:read"] or a preset such as ["read"]. days: expiry (default: none).
+        secret_file: a project-relative file that receives only the secret (no newline); then the result does not
+        repeat the secret.
+        """
+        return _call(operations.api_token_create, project, user, name, privileges, days, secret_file)
+
+    @server.tool()
+    def mcp_status() -> dict[str, Any]:
+        """Report the runtime MCP endpoint: enabled, exposed models and the settings file to edit (SDC_MCP)."""
+        return _call(operations.mcp_status, project)
+
+    @server.tool()
+    def docs_missing(app: str | None = None) -> dict[str, Any]:
+        """List undocumented SDC models, controllers and button actions (sdc_prepare_teaching) with file and line.
+
+        The result also holds the guide on how SDC expects them to be documented. complete is true when nothing
+        is missing.
+        """
+        return _call(operations.docs_missing, project, app)
 
     @server.tool()
     async def model_finish(app: str, database: str) -> ModelFinishResult:

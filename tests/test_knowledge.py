@@ -15,7 +15,8 @@ class InstructionsTest(unittest.IsolatedAsyncioTestCase):
         for topic in knowledge.GUIDANCE:
             self.assertIn(f"sdc://guidance/{topic}", text)
         # Every tool the playbook names exists (parameters such as show_code are not tools).
-        named = {"sdc_check", "sdc_test", "new_controller", "new_model", "model_finish", "project_where"}
+        named = {"sdc_check", "sdc_test", "new_controller", "new_model", "model_finish", "project_where",
+                 "mcp_status", "api_token_create", "docs_missing"}
         for task, action in knowledge.PLAYBOOK:
             for word in action.replace(",", " ").replace(":", " ").split():
                 if word.strip(".") in named:
