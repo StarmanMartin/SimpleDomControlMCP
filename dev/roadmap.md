@@ -102,3 +102,24 @@ Verify the end-to-end workflows with a real MCP client and package the first usa
 **Exit criterion** — Each evaluation task passes its project checks using MCP as the source for SDC knowledge and management operations. The wheel installs with uv and connects to a target project from the setup guide.
 
 **Verification** — The 0.1.0 wheel installed in an isolated uv tool environment. A scripted MCP client used it to discover project files, scaffold a feature, verify a live server call, and repair a controller URL using the reported fix. The repaired project passed SDC checks, Django and Jest tests, and the production build. See the [release preparation and reproduction steps](release.md).
+
+## M6 — Fewer round trips than the agent kit
+
+**Description**  
+Make an MCP-only agent cheaper than an agent with the SDC agent kit. The coding-agent benchmark (`scripts/agent_bench/bench.py --condition mcp` in SimpleDomControl, run 2026-12-08 with 0.1.0 at `6fcf342` and SDC 0.171.1) passed all 18 runs. It cost 4.75 USD in 305 turns with 6.01 M input tokens. The final kit run set (2026-11-12) cost 3.71 USD in 174 turns with 3.38 M input tokens. The start context was the same (21.3k tokens). The difference came from 12.1 model calls per run against 7.3. Each work package below names the transcript evidence it addresses.
+
+- **State** — Planned
+- **Branch** — `m6/fewer-round-trips`
+- **PR** — Pending
+
+### Work packages
+
+- [ ] **WP6.1** Put a task playbook in the server instructions. For a broken feature, start with `sdc_check`. For a new controller or model, use `new_controller` or `new_model`. List the guidance resources with the tasks they cover, so `project_knowledge` is not needed to find them. *Evidence:* in `fix_counter`, agents grepped the project and `node_modules/sdc_client` for up to 9 turns before `sdc_check` named both bugs. All 18 runs called `project_knowledge` only to find the resource list.
+- [ ] **WP6.2** Return guidance together with the context. Add an option to `project_where` that includes the matching controller or model guidance. Offer the guidance as a tool as well as a resource. Make `new_controller` and `new_model` return the generated code and the next edits, as the kit's "After `new-controller`" skill section does. *Evidence:* in `controller_list`, MCP agents needed 4–5 calls before `new_controller`, and the kit agents needed one. Claude Code loaded MCP tools on demand, with 31 `ToolSearch` calls in 18 runs.
+- [ ] **WP6.3** Finish a model setup in one call. `new_model` accepts fields and validators. On request it generates and applies migrations to an explicit database alias and refreshes the JavaScript models. Add a matching call for model changes made after scaffolding. *Evidence:* `model_review` needed a median of 12 model calls against 4 with the kit (`new_model`, edits, `migrations_generate`, `migrations_apply`, `ToolSearch`, `sdc_make_model_js`, `sdc_check`).
+- [ ] **WP6.4** Cover the remaining shell fallbacks. Add tools that expose models over the MCP endpoint (`SDC_MCP`), create an API token with given privileges (optionally writing only the secret to a file), and list undocumented models and controllers (`sdc_prepare_teaching`). Where an SDC command lacks structured output, add it in SimpleDomControl and release both together. *Evidence:* `mcp_token` agents edited `settings.py` by hand and ran `sdc_tokens` in the shell 6 times. One run made 5 failed shell calls to remove a trailing newline from `mcp_token.txt`. `document` ran `sdc_prepare_teaching` in the shell 4 times.
+- [ ] **WP6.5** Add behaviour checks that replace ad-hoc scripts. Render a controller view as a given user and return its status and HTML. Run a controller's server method. Validate data against a model form. *Evidence:* 15 `manage.py shell` calls, mostly checking forms and data, and 3 reads of framework source. In `controller_list` run 2, turns 11–17 went to a temporary test and to reading `sdc_core` views to explain an HTTP 405.
+
+**Exit criterion** — Under the same harness and permissions, an `mcp` run set (6 tasks × 3 runs) passes 18/18. Its total cost, turns and input tokens are below those of a `kit` run set made with the same SDC version and Claude Code version.
+
+**Verification** — Pending. Rerun `kit` and `mcp` with transcripts on the same day before and after this milestone.
