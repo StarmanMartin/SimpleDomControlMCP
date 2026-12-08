@@ -7,6 +7,7 @@ from pathlib import Path
 
 from .knowledge import guidance as read_guidance
 from .project import CommandResult, Project, ProjectError
+from .verification import CheckResult, check as sdc_check
 
 
 # Matches the directories sdc_agent skips when it reports changed files, plus test caches.
@@ -199,7 +200,8 @@ def new_model(project: Project, app: str, name: str, include_guidance: bool = Tr
     result = _run(project, ("sdc_agent", "new-model", app, name), [
         "result.stdout lists the generated files and their code: edit the fields, forms and permissions directly.",
         "guidance holds the model conventions (SdcMeta, forms, permissions, client).",
-        "Then call migrations_generate, migrations_apply with the database alias and sdc_make_model_js.",
+        "Then call model_finish with the app and the database alias (default) to migrate, refresh the client "
+        "models and run sdc_check in one call.",
     ], preflight=preflight)
     return _with_guidance(project, result, "models", include_guidance)
 
@@ -262,3 +264,35 @@ def migrations_apply(project: Project, database: str, app: str | None) -> Workfl
     return _run(project, ("migrate", "--noinput", _database_arg(database), *_app_args(app)), [
         f"Use migrations_status for database alias {database!r} to verify applied migrations.",
     ], database=database)
+
+
+@dataclass(frozen=True)
+class ModelFinishResult:
+    ok: bool
+    steps: list[WorkflowResult]
+    check: CheckResult | None
+    next_steps: list[str]
+
+
+def model_finish(project: Project, app: str, database: str) -> ModelFinishResult:
+    """
+    The steps after editing a model, in one call: makemigrations for the app, migrate on ``database``,
+    sdc_make_model_js and sdc_check. Stops at the first failed step.
+    """
+    _local_app(project, app)
+    database_arg = _database_arg(database)
+    steps = []
+    for step in (
+        lambda: migrations_generate(project, app, False),
+        lambda: _run(project, ("migrate", "--noinput", database_arg, app), [], database=database),
+        lambda: make_model_js(project),
+    ):
+        result = step()
+        steps.append(result)
+        if not result.ok:
+            return ModelFinishResult(False, steps, None, result.next_steps)
+    report = sdc_check(project, False)
+    next_steps = ["Migrations applied and client models refreshed. Verify behaviour with sdc_test."] if report.ok else [
+        "Fix the sdc_check findings (file, line and fix are given), then call sdc_check again.",
+    ]
+    return ModelFinishResult(report.ok, steps, report, next_steps)

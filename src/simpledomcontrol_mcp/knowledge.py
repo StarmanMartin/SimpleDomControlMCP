@@ -50,8 +50,8 @@ PLAYBOOK = (
      "generated view, template and client controller, then verify with sdc_check and sdc_test."),
     ("New or changed data model",
      "call new_model directly: its result holds the generated code and the model guidance. Edit the fields, "
-     "forms and permissions, then migrations_generate, migrations_apply with the database alias and "
-     "sdc_make_model_js. Verify with sdc_check."),
+     "forms and permissions, then call model_finish with the app and the database alias (default): it "
+     "generates and applies the migrations, refreshes the client models and runs sdc_check."),
     ("Change existing code",
      "project_where with the controller tags or model names, show_code true and guidance true returns the "
      "files, their code and the matching SDC conventions in one call."),

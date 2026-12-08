@@ -12,7 +12,7 @@ from mcp.server.fastmcp.exceptions import ToolError
 from . import discovery, knowledge, verification, workflows
 from .project import CommandResult, Project, ProjectError, ProjectStatus
 from .verification import CheckResult, TestMode, VerificationResult
-from .workflows import MigrationStatus, WorkflowResult
+from .workflows import MigrationStatus, ModelFinishResult, WorkflowResult
 
 
 def _call[Result](action: Callable[..., Result], *args) -> Result:
@@ -130,6 +130,15 @@ def create_server(project: Project) -> FastMCP:
     def migrations_apply(database: str, app: str | None = None) -> WorkflowResult:
         """Apply pending migrations to an explicit Django database alias. This changes that database."""
         return _call(workflows.migrations_apply, project, database, app)
+
+    @server.tool()
+    async def model_finish(app: str, database: str) -> ModelFinishResult:
+        """After editing models: generate and apply the app's migrations, refresh the client models, run sdc_check.
+
+        One call instead of migrations_generate, migrations_apply, sdc_make_model_js and sdc_check. database is
+        the Django database alias to migrate (usually default). Stops at the first failed step.
+        """
+        return await _call_in_thread(workflows.model_finish, project, app, database)
 
     @server.tool()
     async def sdc_check(strict: bool = False) -> CheckResult:
