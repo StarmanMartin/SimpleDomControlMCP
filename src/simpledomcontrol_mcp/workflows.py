@@ -2,9 +2,10 @@ import os
 import re
 import stat
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
+from .knowledge import guidance as read_guidance
 from .project import CommandResult, Project, ProjectError
 
 
@@ -30,6 +31,7 @@ class WorkflowResult:
     files: FileChanges
     next_steps: list[str]
     database: str | None
+    guidance: str | None = None
 
 
 @dataclass(frozen=True)
@@ -127,7 +129,19 @@ def _tag_name(name: str) -> str:
     return re.sub(r"([a-z0-9])([A-Z])", r"\1-\2", hyphenated).lower()
 
 
-def new_controller(project: Project, app: str, name: str, mixins: list[str]) -> WorkflowResult:
+def _with_guidance(project: Project, result: WorkflowResult, topic: str, include: bool) -> WorkflowResult:
+    """Attach the guidance of ``topic`` to a successful scaffold, so the agent needs no further lookup."""
+    if not include or not result.ok:
+        return result
+    try:
+        text = read_guidance(project, topic)
+    except ProjectError as exc:
+        text = f"Guidance unavailable: {exc}"
+    return replace(result, guidance=text)
+
+
+def new_controller(project: Project, app: str, name: str, mixins: list[str],
+                   include_guidance: bool = True) -> WorkflowResult:
     app_path = _local_app(project, app)
     if not re.fullmatch(r"[a-z][a-z0-9]*(?:_[a-z0-9]+)*", name):
         raise ProjectError("Use a snake_case controller name, for example book_list.")
@@ -155,13 +169,15 @@ def new_controller(project: Project, app: str, name: str, mixins: list[str]) -> 
             raise ProjectError(f"Unknown mixin controllers: {', '.join(unknown)}. Use project_overview to list tags.")
 
     mixin_args = (f"--mixins={','.join(mixins)}",) if mixins else ()
-    return _run(project, ("sdc_agent", "new-controller", app, name, *mixin_args), [
-        f"Use project_where with {tag!r} to locate the generated view, template and client controller.",
-        "Read sdc://guidance/controllers before editing. Run django_check and follow sdc://guidance/testing to build assets.",
+    result = _run(project, ("sdc_agent", "new-controller", app, name, *mixin_args), [
+        "result.stdout lists the generated files and their code: edit them directly (no project_where needed).",
+        "guidance holds the controller conventions (server calls, events, templates).",
+        f"Use the controller as <{tag}></{tag}> or /~{tag}. Verify with sdc_check and sdc_test (mode jest or all).",
     ], preflight=preflight)
+    return _with_guidance(project, result, "controllers", include_guidance)
 
 
-def new_model(project: Project, app: str, name: str) -> WorkflowResult:
+def new_model(project: Project, app: str, name: str, include_guidance: bool = True) -> WorkflowResult:
     app_path = _local_app(project, app)
     if not re.fullmatch(r"[A-Z][A-Za-z0-9]*", name):
         raise ProjectError("Use a CamelCase model class name, for example BookReview.")
@@ -180,11 +196,12 @@ def new_model(project: Project, app: str, name: str) -> WorkflowResult:
                     "apps. Use project_where to inspect it."
                 )
 
-    return _run(project, ("sdc_agent", "new-model", app, name), [
-        f"Use project_where with {name!r} to find the model, forms, and templates.",
-        "Read sdc://guidance/models, edit fields and permissions, then call migrations_generate.",
-        "Call sdc_make_model_js after schema changes to refresh the client model classes.",
+    result = _run(project, ("sdc_agent", "new-model", app, name), [
+        "result.stdout lists the generated files and their code: edit the fields, forms and permissions directly.",
+        "guidance holds the model conventions (SdcMeta, forms, permissions, client).",
+        "Then call migrations_generate, migrations_apply with the database alias and sdc_make_model_js.",
     ], preflight=preflight)
+    return _with_guidance(project, result, "models", include_guidance)
 
 
 def initialize(project: Project, update: bool, replace_existing: bool) -> WorkflowResult:

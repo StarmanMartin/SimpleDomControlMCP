@@ -50,9 +50,17 @@ def create_server(project: Project) -> FastMCP:
         return _call(discovery.overview, project, app, include_installed)
 
     @server.tool()
-    def project_where(names: list[str], show_code: bool = False) -> dict[str, Any]:
-        """Find project files for controller tags or model names. Request show_code for excerpts from the project."""
-        return _call(discovery.where, project, names, show_code)
+    def project_where(names: list[str], show_code: bool = False, guidance: bool = False) -> dict[str, Any]:
+        """Find project files for controller tags or model names.
+
+        show_code adds the project code. guidance adds the SDC conventions for the controllers and models found.
+        """
+        return _call(discovery.where, project, names, show_code, guidance)
+
+    @server.tool()
+    def guidance(topic: knowledge.Topic) -> str:
+        """Read SDC guidance for a topic (the same text as the resource sdc://guidance/<topic>)."""
+        return _call(knowledge.guidance, project, topic)
 
     @server.tool()
     def project_knowledge() -> dict[str, Any]:
@@ -65,14 +73,24 @@ def create_server(project: Project) -> FastMCP:
         return _call(knowledge.project_teaching, project, name)
 
     @server.tool()
-    def new_controller(app: str, name: str, mixins: list[str] | None = None) -> WorkflowResult:
-        """Scaffold a controller pair in a project app using sdc_agent new-controller. Use a snake_case name."""
-        return _call(workflows.new_controller, project, app, name, mixins or [])
+    def new_controller(
+        app: str, name: str, mixins: list[str] | None = None, include_guidance: bool = True
+    ) -> WorkflowResult:
+        """Scaffold a controller pair in a project app using sdc_agent new-controller. Use a snake_case name.
+
+        The result holds the generated code (result.stdout) and the controller guidance, so no lookup is needed
+        before editing. Set include_guidance false if you already read sdc://guidance/controllers.
+        """
+        return _call(workflows.new_controller, project, app, name, mixins or [], include_guidance)
 
     @server.tool()
-    def new_model(app: str, name: str) -> WorkflowResult:
-        """Scaffold an SdcModel, forms, and templates using sdc_agent new-model. Use a CamelCase class name."""
-        return _call(workflows.new_model, project, app, name)
+    def new_model(app: str, name: str, include_guidance: bool = True) -> WorkflowResult:
+        """Scaffold an SdcModel, forms, and templates using sdc_agent new-model. Use a CamelCase class name.
+
+        The result holds the generated code (result.stdout) and the model guidance. Set include_guidance false if
+        you already read sdc://guidance/models.
+        """
+        return _call(workflows.new_model, project, app, name, include_guidance)
 
     @server.tool()
     def sdc_init(update: bool = False, replace_existing: bool = False) -> WorkflowResult:

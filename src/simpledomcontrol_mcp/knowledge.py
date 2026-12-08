@@ -1,4 +1,5 @@
 from pathlib import Path
+from typing import Literal
 
 from .project import Project, ProjectError
 
@@ -45,13 +46,15 @@ PLAYBOOK = (
      "call sdc_check first: its findings name the file, line and fix. Apply the fixes, then call sdc_check and "
      "sdc_test again. Search the code only for problems sdc_check does not report."),
     ("New controller (custom element such as <book-list>)",
-     "new_controller, then edit the generated view, template and client controller as its result describes. "
-     "Verify with sdc_check and sdc_test."),
+     "call new_controller directly: its result holds the generated code and the controller guidance. Edit the "
+     "generated view, template and client controller, then verify with sdc_check and sdc_test."),
     ("New or changed data model",
-     "new_model, edit the fields, forms and permissions, then migrations_generate, migrations_apply with the "
-     "database alias and sdc_make_model_js. Verify with sdc_check."),
+     "call new_model directly: its result holds the generated code and the model guidance. Edit the fields, "
+     "forms and permissions, then migrations_generate, migrations_apply with the database alias and "
+     "sdc_make_model_js. Verify with sdc_check."),
     ("Change existing code",
-     "project_where with the controller tags or model names and show_code true returns the files and code."),
+     "project_where with the controller tags or model names, show_code true and guidance true returns the "
+     "files, their code and the matching SDC conventions in one call."),
 )
 
 
@@ -63,10 +66,15 @@ def instructions() -> str:
         "Tools for developing the configured Django project built with SimpleDomControl (SDC). They run the "
         "project's own SDC management commands, so do not run `manage.py sdc_*` commands in a shell.\n\n"
         f"Start with the workflow that fits the task:\n{steps}\n\n"
-        f"SDC guidance (MCP resources, read the matching one before editing SDC code):\n{topics}\n\n"
+        "SDC guidance (the tool guidance with the topic, or the MCP resource; the scaffolding tools and "
+        f"project_where with guidance true already include it):\n{topics}\n\n"
         "Verify changes with sdc_check, sdc_test (django, jest or all) and sdc_build; django_check runs "
         "Django's own checks. project_knowledge lists app documentation and the target's SDC commands."
     )
+
+
+Topic = Literal["controllers", "navigation", "models", "testing", "api-mcp", "teaching"]
+assert set(Topic.__args__) == set(GUIDANCE)
 
 
 def _probe(project: Project, operation: str, selection: str | None = None) -> dict:

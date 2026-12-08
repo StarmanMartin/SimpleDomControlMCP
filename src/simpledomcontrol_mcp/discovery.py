@@ -36,7 +36,7 @@ def overview(project: Project, app: str | None, include_installed: bool) -> dict
     }
 
 
-def where(project: Project, names: list[str], show_code: bool) -> dict:
+def where(project: Project, names: list[str], show_code: bool, guidance: bool = False) -> dict:
     names = [name.strip() for name in names]
     if not names or any(not re.fullmatch(r"[\w][\w-]*|<[\w][\w-]*>", name) for name in names):
         raise ProjectError("Provide controller tags or model names, for example book-list or Book.")
@@ -62,4 +62,10 @@ def where(project: Project, names: list[str], show_code: bool) -> dict:
             if path:
                 excerpts.append({**item, "path": path})
         result["code"] = excerpts
+    if guidance:
+        from .knowledge import guidance as read_guidance
+
+        topics = [topic for topic, found in (("controllers", result["controllers"]), ("models", result["models"]))
+                  if found]
+        result["guidance"] = {f"sdc://guidance/{topic}": read_guidance(project, topic) for topic in topics}
     return result
