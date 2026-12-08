@@ -9,7 +9,7 @@ import anyio.to_thread
 from mcp.server.fastmcp import FastMCP
 from mcp.server.fastmcp.exceptions import ToolError
 
-from . import discovery, knowledge, operations, verification, workflows
+from . import behaviour, discovery, knowledge, operations, verification, workflows
 from .operations import TokenResult
 from .project import CommandResult, Project, ProjectError, ProjectStatus
 from .verification import CheckResult, TestMode, VerificationResult
@@ -157,6 +157,37 @@ def create_server(project: Project) -> FastMCP:
         is missing.
         """
         return _call(operations.docs_missing, project, app)
+
+    @server.tool()
+    async def render_view(tag: str, user: str | None = None, args: dict[str, Any] | None = None) -> dict[str, Any]:
+        """Render a controller's server view as the browser loads it and return the status and HTML.
+
+        user: a username to log in as (default: anonymous). args: the controller arguments, e.g. {"pk": 1}.
+        Uses the project's database; nothing is changed.
+        """
+        return await _call_in_thread(behaviour.render_view, project, tag, user, args or {})
+
+    @server.tool()
+    async def call_server_method(
+        tag: str, method: str, user: str | None = None, args: dict[str, Any] | None = None
+    ) -> dict[str, Any]:
+        """Run a server method of a controller's view (this.serverCall in the client) and return its result.
+
+        Runs over the HTTP fallback with the view's access rules, on the project's database: a method that
+        writes data changes it.
+        """
+        return await _call_in_thread(behaviour.call_server_method, project, tag, method, user, args or {})
+
+    @server.tool()
+    async def validate_form(
+        model: str, data: dict[str, Any], form: behaviour.FormName = "create_form", pk: Any = None,
+        user: str | None = None,
+    ) -> dict[str, Any]:
+        """Validate data against an SdcModel's create or edit form without saving; returns valid and errors.
+
+        pk selects the record for the edit form.
+        """
+        return await _call_in_thread(behaviour.validate_form, project, model, data, form, pk, user)
 
     @server.tool()
     async def model_finish(app: str, database: str) -> ModelFinishResult:
