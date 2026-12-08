@@ -108,7 +108,7 @@ Verify the end-to-end workflows with a real MCP client and package the first usa
 **Description**  
 Make an MCP-only agent cheaper than an agent with the SDC agent kit. The coding-agent benchmark (`scripts/agent_bench/bench.py --condition mcp` in SimpleDomControl, run 2026-12-08 with 0.1.0 at `6fcf342` and SDC 0.171.1) passed all 18 runs. It cost 4.75 USD in 305 turns with 6.01 M input tokens. The final kit run set (2026-11-12) cost 3.71 USD in 174 turns with 3.38 M input tokens. The start context was the same (21.3k tokens). The difference came from 12.1 model calls per run against 7.3. Each work package below names the transcript evidence it addresses.
 
-- **State** — Implemented and verified locally; benchmark pending
+- **State** — Implemented; exit criterion not yet met (benchmark 2026-12-08)
 - **Branch** — `m6/fewer-round-trips`
 - **PR** — Pending
 
@@ -124,4 +124,14 @@ Make an MCP-only agent cheaper than an agent with the SDC agent kit. The coding-
 
 **Implementation notes** — Two work packages differ from the plan. WP6.3: `new_model` still takes only the app and the name, because the agent edits the model between scaffolding and migrating. The new `model_finish` tool replaces the four calls after the edit. WP6.4: `mcp_status` reports the runtime endpoint and names the settings file to edit. It does not edit `SDC_MCP` itself, because the settings are project code. The agent edits them with its file tools.
 
-**Verification** — Unit tests cover the playbook, attached guidance, `model_finish` ordering and stops, token secret files, `docs_missing` parsing and the behaviour tools (18 tests in all). A stdio client against a seeded benchmark project (SDC 0.171.1) checked the following. `project_where` with guidance and `new_controller` returned code and guidance. `model_finish` generated and applied a migration after a field edit. `api_token_create` wrote a secret without a newline that the runtime endpoint accepted for `model:Book:read`. `docs_missing` listed six items. `render_view`, `call_server_method` and `validate_form` returned the expected HTML, return value and form errors. The benchmark comparison of the exit criterion is still pending.
+**Verification** — Unit tests cover the playbook, attached guidance, `model_finish` ordering and stops, token secret files, `docs_missing` parsing and the behaviour tools (18 tests in all). A stdio client against a seeded benchmark project (SDC 0.171.1) checked the following. `project_where` with guidance and `new_controller` returned code and guidance. `model_finish` generated and applied a migration after a field edit. `api_token_create` wrote a secret without a newline that the runtime endpoint accepted for `model:Book:read`. `docs_missing` listed six items. `render_view`, `call_server_method` and `validate_form` returned the expected HTML, return value and form errors.
+
+**Benchmark (2026-12-08, SDC 0.171.1 at `eea66c6`, Claude Code 2.1.339, 6 tasks × 3 runs each, same day)** — All 54 runs passed.
+
+| Run set | Input tokens | Output tokens | Turns | Model calls per run | Cost (USD) | Wall time per run |
+|---|---|---|---|---|---|---|
+| `kit` | 2.79 M | 36k | 137 | 5.8 | 3.42 | 29 s |
+| `mcp`, 0.1.0 (`6fcf342`) | 6.01 M | 51k | 305 | 12.1 | 4.75 | 38 s |
+| `mcp`, M6 (`ec3289d`) | 3.53 M | 33k | 199 | 7.4 | 3.65 | 27 s |
+
+M6 cut the MCP agent's cost by 23%, its input tokens by 41% and its model calls from 12.1 to 7.4 per run. It now costs about as much as the kit run set of 2026-11-12 (3.71 USD), but still 7% more than a kit run set measured on the same day. The criterion is therefore not met. `fix_counter` and `mcp_token` were as cheap as or cheaper than the kit. The remaining gap comes from `model_review`, `server_call` and `document`. Three causes are visible in the transcripts. Every run spends its first turn on `ToolSearch` to load the MCP tools. Claude Code's Edit tool needs a Read of the file first, while kit agents edited with Python in the shell without reading. And `docs_missing` repeats its 6k-character guide on every call. Results: `projects/agents-bench/results/2026-12-08-{kit,mcp,mcp-m6}.jsonl` in SimpleDomControl.
