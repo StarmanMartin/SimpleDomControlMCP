@@ -150,3 +150,26 @@ M6 cut the MCP agent's cost by 23%, its input tokens by 41% and its model calls 
 | `mcp`, WP6.7 | 5.89 M | 53k | 316 | 6.9 | 5.83 | 22 s |
 
 The MCP agent cost 6% less than the kit agent (−0.39 USD; bootstrap 95% interval −0.72 to −0.06 USD, resampled per task). It used 22% fewer output tokens, slightly fewer model calls and 29% less wall time. It used 3% more input tokens and 18% more turns (Claude Code's `num_turns`). So the exit criterion is met for cost but not for turns and input tokens. Per task, MCP is cheaper on `fix_counter`, `mcp_token` and `document` and dearer on `controller_list`, `model_review` and `server_call` (medians 0.203 against 0.195, 0.236 against 0.197, 0.220 against 0.197 USD). The 17 `ToolSearch` calls all load the optional checks (`render_view`, `validate_form`, `call_server_method`, `sdc_build`). Results: `projects/agents-bench/results/2026-12-09-{kit-5runs,mcp-m6.7-5runs}.jsonl` in SimpleDomControl.
+
+## M7 — Fewer turns for checking
+
+**Description**  
+Bring the MCP agent below the kit agent in turns and input tokens, not only in cost. In the WP6.7 comparison (30 runs per condition), the MCP agent was 6% cheaper, but it used 18% more turns and 3% more input tokens. In `controller_list`, `model_review` and `server_call`, about 3 of its 7–8 model calls per run do nothing but check work or load check tools. `sdc_check` and `sdc_test` already share a turn. The extra turns come from `render_view`, `call_server_method`, `validate_form` and `sdc_build` in turns of their own, plus the `ToolSearch` that loads them. The start context is also 1.3k tokens larger than the kit's (24.1k against 22.8k). Every model call pays for that.
+
+A review of five candidate changes rejected one. Behaviour checks that take several cases per call would save no model call: agents already send parallel `validate_form` calls in one turn (1.0 of 1.2 turns in `model_review`). Telling the agent when the work is done became part of WP7.1.
+
+- **State** — Planned
+- **Branch** — `m7/fewer-check-turns`
+- **PR** — Pending
+
+### Work packages
+
+- [ ] **WP7.1** One `verify` tool for the final check, loaded up front. In one call it runs the SDC consistency check and the Django and Jest tests. It renders the controllers created or changed during the session and lists their server methods, and it reports whether an asset build is needed (by default it does not build). The result ends with a clear verdict: done, or the open findings with file, line and fix. The playbook names `verify` as the last step. `sdc_check`, `sdc_test`, `sdc_build` and the behaviour tools stay available for diagnosis. *Evidence:* about 3 checking turns per run in `controller_list`, `model_review` and `server_call`. `sdc_build` gets its own turn in every `server_call` run (1.0), although the kit agents never build and still pass.
+- [ ] **WP7.2** Point every workflow result at `verify`. The results of `new_controller`, `new_model`, `model_finish` and `api_token_create` name `verify` as the only remaining step. They say when a build or behaviour check is not needed. *Evidence:* the 0.6–1.0 `ToolSearch` turns per run in these tasks load optional check tools that the task's check does not need.
+- [ ] **WP7.3** Measure and shrink the fixed context. Measure how the up-front tool definitions and the instructions add to the start context, and whether Claude Code sends the tools' output schemas to the model. Then shorten the instructions (2.7k characters) and the descriptions of the up-front tools. A unit test caps the size of the up-front definitions so it cannot creep up again. *Evidence:* start context 24.1k against 22.8k tokens, paid on every model call.
+- [ ] **WP7.4** Scaffolding with fields (depends on SimpleDomControl). `new_model` accepts fields with types, limits and an optional relation, and writes the model fields, form validators and the `SdcMeta` forms. The agent then only adjusts permissions. This needs field support in `sdc_agent new-model` (SimpleDomControl), released in lockstep. *Evidence:* `model_review` spends a read turn and an edit turn (5 Edits of `models.py` and `forms.py`) on what the generator could write. The kit agent does it in one shell script.
+- [ ] **WP7.5** Measure with the alternating harness. Run `bench.py run --condition kit,mcp --runs 5 --transcripts` before and after the milestone. Report the differences with `summarize --reference kit`, which gives bootstrap intervals. Where possible, also run tasks that were not used to design M6 or M7, and report them separately.
+
+**Exit criterion** — In one alternating run set with 5 runs per task, the MCP agent is below the kit agent in cost, model calls and input tokens. The upper end of the bootstrap 95% interval of the cost difference is below zero. All runs pass.
+
+**Verification** — Pending.
