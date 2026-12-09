@@ -66,3 +66,15 @@ class DocsMissingTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(result["missing"][0]["line"], 12)
         self.assertIsNone(result["missing"][2]["line"])
         self.assertIn("Write docstrings.", result["guide"])
+
+
+class DocsGuideOnceTest(unittest.IsolatedAsyncioTestCase):
+    async def test_guide_is_sent_once_per_session_unless_requested(self):
+        server = create_server(Project(Path.cwd(), Path("python"), 30))
+        with patch.object(Project, "manage", return_value=CommandResult(0, TEACHING_OUTPUT, "")):
+            _, first = await server.call_tool("docs_missing", {})
+            _, second = await server.call_tool("docs_missing", {})
+            _, again = await server.call_tool("docs_missing", {"include_guide": True})
+        self.assertIn("Write docstrings.", first["guide"])
+        self.assertTrue(second["guide"].startswith("Left out"))
+        self.assertIn("Write docstrings.", again["guide"])

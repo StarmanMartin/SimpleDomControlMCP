@@ -24,3 +24,15 @@ class InstructionsTest(unittest.IsolatedAsyncioTestCase):
                     self.assertIn(word.strip("."), tools, f"{task}: {word}")
         self.assertTrue(named <= tools)
         self.assertIn("call sdc_check first", text)
+
+
+class UpfrontToolsTest(unittest.IsolatedAsyncioTestCase):
+    async def test_playbook_tools_load_upfront_and_the_rest_stay_deferred(self):
+        from simpledomcontrol_mcp.server import UPFRONT_TOOLS
+
+        server = create_server(Project(Path.cwd(), Path("python"), 30))
+        tools = {tool.name: tool for tool in await server.list_tools()}
+        upfront = {name for name, tool in tools.items() if (tool.meta or {}).get("anthropic/alwaysLoad") is True}
+        self.assertEqual(upfront, set(UPFRONT_TOOLS))
+        dumped = tools["sdc_check"].model_dump(by_alias=True, exclude_none=True)
+        self.assertEqual(dumped["_meta"], {"anthropic/alwaysLoad": True})
