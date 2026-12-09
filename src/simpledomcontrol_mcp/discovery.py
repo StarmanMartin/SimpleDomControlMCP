@@ -67,5 +67,10 @@ def where(project: Project, names: list[str], show_code: bool, guidance: bool = 
 
         topics = [topic for topic, found in (("controllers", result["controllers"]), ("models", result["models"]))
                   if found]
-        result["guidance"] = {f"sdc://guidance/{topic}": read_guidance(project, topic) for topic in topics}
+        result["guidance"] = {}
+        for topic in topics:
+            try:
+                result["guidance"][f"sdc://guidance/{topic}"] = read_guidance(project, topic)
+            except ProjectError as exc:
+                result["guidance"][f"sdc://guidance/{topic}"] = f"Guidance unavailable: {exc}"
     return result

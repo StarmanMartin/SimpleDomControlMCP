@@ -186,14 +186,16 @@ def create_server(project: Project) -> FastMCP:
 
     @server.tool()
     async def call_server_method(
-        tag: str, method: str, user: str | None = None, args: dict[str, Any] | None = None
+        tag: str, method: str, user: str | None = None, args: dict[str, Any] | None = None,
+        url_args: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
         """Run a server method of a controller's view (this.serverCall in the client) and return its result.
 
+        args: the method's keyword arguments. url_args: the controller arguments its URL needs, e.g. {"pk": 1}.
         Runs over the HTTP fallback with the view's access rules, on the project's database: a method that
         writes data changes it.
         """
-        return await _call_in_thread(behaviour.call_server_method, project, tag, method, user, args or {})
+        return await _call_in_thread(behaviour.call_server_method, project, tag, method, user, args or {}, url_args)
 
     @server.tool()
     async def validate_form(

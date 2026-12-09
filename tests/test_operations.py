@@ -67,6 +67,17 @@ class DocsMissingTest(unittest.IsolatedAsyncioTestCase):
         self.assertIsNone(result["missing"][2]["line"])
         self.assertIn("Write docstrings.", result["guide"])
 
+    async def test_controller_without_line_is_listed_not_skipped(self):
+        report = ("## Undocumented models and controllers\n\n"
+                  "- Controller `<book-list>` (library): library/Assets/src/library/controller/book_list/book_list.js:None,"
+                  " server view `library.sdc_views.BookList`\n")
+        server = create_server(Project(Path.cwd(), Path("python"), 30))
+        with patch.object(Project, "manage", return_value=CommandResult(0, report, "")):
+            _, result = await server.call_tool("docs_missing", {})
+        self.assertFalse(result["complete"])
+        self.assertEqual([(item["kind"], item["name"], item["line"]) for item in result["missing"]],
+                         [("controller", "book-list", None)])
+
 
 class DocsGuideOnceTest(unittest.IsolatedAsyncioTestCase):
     async def test_guide_is_sent_once_per_session_unless_requested(self):

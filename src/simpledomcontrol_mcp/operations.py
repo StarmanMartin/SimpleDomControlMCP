@@ -1,6 +1,8 @@
 """Project operations that agents otherwise ran in a shell: API tokens, runtime MCP status, documentation status."""
 
+import os
 import re
+from contextlib import suppress
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -21,7 +23,18 @@ def _secret_path(project: Project, secret_file: str) -> Path:
     path = (project.root / secret_file).resolve()
     if not path.is_relative_to(project.root) or path == project.root or path.is_dir():
         raise ProjectError("secret_file must be a file path inside the project, for example mcp_token.txt.")
+    if not path.parent.is_dir():
+        raise ProjectError(f"The directory of secret_file {secret_file!r} does not exist. Create it or choose another path.")
     return path
+
+
+def _write_secret(path: Path, secret: str) -> None:
+    """Write only the secret, readable by the owner alone."""
+    descriptor = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(descriptor, "w", encoding="utf-8", newline="") as stream:
+        stream.write(secret)
+    with suppress(OSError):
+        path.chmod(0o600)
 
 
 def api_token_create(project: Project, user: str, name: str, privileges: list[str], days: int | None,
@@ -46,7 +59,14 @@ def api_token_create(project: Project, user: str, name: str, privileges: list[st
         secret = lines[-1]
         summary = next((line for line in lines if line.startswith("Token ")), "")
         if path is not None:
-            path.write_text(secret, encoding="utf-8")
+            try:
+                _write_secret(path, secret)
+            except OSError as exc:
+                # The token exists now: return the secret rather than lose it.
+                return TokenResult(True, summary, secret, None, [
+                    f"Could not write {secret_file}: {exc}. The secret is shown only now. Clients send it as "
+                    "Authorization: Bearer <secret>.",
+                ])
     if path is not None:
         relative = path.relative_to(project.root).as_posix()
         return TokenResult(True, summary, None, relative, [
@@ -71,7 +91,7 @@ def mcp_status(project: Project) -> dict:
 
 _ITEM = re.compile(
     r"^- (?:Model `(?P<model>[^`]+)`|Controller `<(?P<controller>[^>]+)>`|Button action `(?P<action>[^`]+)\(\)` of "
-    r"`<(?P<owner>[^>]+)>`) \((?P<app>[^)]+)\): (?P<file>[^:,]+):(?P<line>\d+|\?)"
+    r"`<(?P<owner>[^>]+)>`) \((?P<app>[^)]+)\): (?P<file>[^:,]+):(?P<line>\d+|\?|None)"
 )
 
 

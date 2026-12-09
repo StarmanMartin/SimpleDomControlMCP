@@ -291,7 +291,12 @@ def model_finish(project: Project, app: str, database: str) -> ModelFinishResult
         steps.append(result)
         if not result.ok:
             return ModelFinishResult(False, steps, None, result.next_steps)
-    report = sdc_check(project, False)
+    try:
+        report = sdc_check(project, False)
+    except ProjectError as exc:
+        return ModelFinishResult(False, steps, None, [
+            f"Migrations applied and client models refreshed, but sdc_check failed: {exc} Call sdc_check again.",
+        ])
     next_steps = ["Migrations applied and client models refreshed. Verify behaviour with sdc_test."] if report.ok else [
         "Fix the sdc_check findings (file, line and fix are given), then call sdc_check again.",
     ]

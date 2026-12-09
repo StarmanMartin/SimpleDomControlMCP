@@ -3,6 +3,7 @@
 import json
 import re
 from pathlib import Path
+from urllib.parse import quote
 from typing import Any, Literal
 
 from .project import Project, ProjectError
@@ -20,6 +21,18 @@ def _probe(project: Project, operation: str, payload: dict) -> dict:
     return result
 
 
+_URL_PARAM = re.compile(r"<(?:(?P<converter>\w+):)?(?P<name>\w+)>")
+
+
+def _fill_url(pattern: str, values: dict[str, Any]) -> str:
+    """Replace the Django URL parameters (``<int:pk>``) of a controller URL pattern with the given values."""
+    missing = [match["name"] for match in _URL_PARAM.finditer(pattern) if match["name"] not in values]
+    if missing:
+        raise ProjectError(f"The controller URL {pattern} needs the arguments {', '.join(missing)}.")
+    return _URL_PARAM.sub(
+        lambda match: quote(str(values[match["name"]]), safe="/" if match["converter"] == "path" else ""), pattern)
+
+
 def _controller_url(project: Project, tag: str) -> str:
     tag = tag.strip().strip("<>")
     if not re.fullmatch(r"[a-z][a-z0-9-]*", tag):
@@ -34,14 +47,19 @@ def _controller_url(project: Project, tag: str) -> str:
 
 
 def render_view(project: Project, tag: str, user: str | None, args: dict[str, Any]) -> dict:
-    result = _probe(project, "render", {"url": _controller_url(project, tag), "user": user, "args": args})
+    pattern = _controller_url(project, tag)
+    url = _fill_url(pattern, args)
+    names = {match["name"] for match in _URL_PARAM.finditer(pattern)}
+    query = {key: value for key, value in args.items() if key not in names}
+    result = _probe(project, "render", {"url": url, "user": user, "args": query})
     return {"tag": tag, "user": user, **result}
 
 
-def call_server_method(project: Project, tag: str, method: str, user: str | None, args: dict[str, Any]) -> dict:
+def call_server_method(project: Project, tag: str, method: str, user: str | None, args: dict[str, Any],
+                       url_args: dict[str, Any] | None = None) -> dict:
     if not re.fullmatch(r"[A-Za-z_]\w*", method):
         raise ProjectError("Provide the server method name, for example count_books.")
-    url = _controller_url(project, tag)
+    url = _fill_url(_controller_url(project, tag), url_args or {})
     result = _probe(project, "server_call", {"url": url, "user": user, "method": method, "args": args})
     return {"tag": tag, "method": method, "user": user, **result}
 

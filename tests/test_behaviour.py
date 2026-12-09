@@ -34,6 +34,22 @@ class BehaviourTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(payload, {"url": "/sdc_view/library/book_detail", "user": None, "method": "count_books",
                                    "args": {"x": 1}})
 
+    async def test_url_parameters_are_filled_from_the_arguments(self):
+        global OVERVIEW
+        saved = OVERVIEW
+        OVERVIEW = {"controllers": [{"tag": "book-detail", "url": "/sdc_view/library/book_detail/<int:pk>"}]}
+        try:
+            server = create_server(Project(Path.cwd(), Path("python"), 30))
+            with patch.object(Project, "manage_json", fake_manage_json({"status": 200, "html": "x"})):
+                await server.call_tool("render_view", {"tag": "book-detail", "args": {"pk": 4, "q": "a"}})
+                payload = json.loads(eval(fake_manage_json.calls[0].split(", ", 1)[1].rstrip(")\n")))
+                self.assertEqual(payload["url"], "/sdc_view/library/book_detail/4")
+                self.assertEqual(payload["args"], {"q": "a"})
+                with self.assertRaisesRegex(ToolError, "needs the arguments pk"):
+                    await server.call_tool("call_server_method", {"tag": "book-detail", "method": "count_books"})
+        finally:
+            OVERVIEW = saved
+
     async def test_unknown_tag_and_probe_problems_are_tool_errors(self):
         server = create_server(Project(Path.cwd(), Path("python"), 30))
         with patch.object(Project, "manage_json", fake_manage_json({})):
