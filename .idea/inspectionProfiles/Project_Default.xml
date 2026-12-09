@@ -1,0 +1,170 @@
+<component name="InspectionProjectProfileManager">
+  <profile version="1.0">
+    <option name="myName" value="Project Default" />
+    <inspection_tool class="HtmlUnknownAttribute" enabled="true" level="WARNING" enabled_by_default="true">
+      <option name="myValues">
+        <value>
+          <list size="115">
+            <item index="0" class="java.lang.String" itemvalue="sdc_abort" />
+            <item index="1" class="java.lang.String" itemvalue="sdc_afterprint" />
+            <item index="2" class="java.lang.String" itemvalue="sdc_animationcancel" />
+            <item index="3" class="java.lang.String" itemvalue="sdc_animationend" />
+            <item index="4" class="java.lang.String" itemvalue="sdc_animationiteration" />
+            <item index="5" class="java.lang.String" itemvalue="sdc_animationstart" />
+            <item index="6" class="java.lang.String" itemvalue="sdc_auxclick" />
+            <item index="7" class="java.lang.String" itemvalue="sdc_beforeinput" />
+            <item index="8" class="java.lang.String" itemvalue="sdc_beforematch" />
+            <item index="9" class="java.lang.String" itemvalue="sdc_beforeprint" />
+            <item index="10" class="java.lang.String" itemvalue="sdc_beforetoggle" />
+            <item index="11" class="java.lang.String" itemvalue="sdc_blur" />
+            <item index="12" class="java.lang.String" itemvalue="sdc_cancel" />
+            <item index="13" class="java.lang.String" itemvalue="sdc_canplay" />
+            <item index="14" class="java.lang.String" itemvalue="sdc_canplaythrough" />
+            <item index="15" class="java.lang.String" itemvalue="sdc_change" />
+            <item index="16" class="java.lang.String" itemvalue="sdc_click" />
+            <item index="17" class="java.lang.String" itemvalue="sdc_close" />
+            <item index="18" class="java.lang.String" itemvalue="sdc_contentvisibilityautostatechange" />
+            <item index="19" class="java.lang.String" itemvalue="sdc_contextlost" />
+            <item index="20" class="java.lang.String" itemvalue="sdc_contextmenu" />
+            <item index="21" class="java.lang.String" itemvalue="sdc_contextrestored" />
+            <item index="22" class="java.lang.String" itemvalue="sdc_copy" />
+            <item index="23" class="java.lang.String" itemvalue="sdc_cuechange" />
+            <item index="24" class="java.lang.String" itemvalue="sdc_cut" />
+            <item index="25" class="java.lang.String" itemvalue="sdc_dblclick" />
+            <item index="26" class="java.lang.String" itemvalue="sdc_devicemotion" />
+            <item index="27" class="java.lang.String" itemvalue="sdc_deviceorientation" />
+            <item index="28" class="java.lang.String" itemvalue="sdc_deviceorientationabsolute" />
+            <item index="29" class="java.lang.String" itemvalue="sdc_drag" />
+            <item index="30" class="java.lang.String" itemvalue="sdc_dragend" />
+            <item index="31" class="java.lang.String" itemvalue="sdc_dragenter" />
+            <item index="32" class="java.lang.String" itemvalue="sdc_dragleave" />
+            <item index="33" class="java.lang.String" itemvalue="sdc_dragover" />
+            <item index="34" class="java.lang.String" itemvalue="sdc_dragstart" />
+            <item index="35" class="java.lang.String" itemvalue="sdc_drop" />
+            <item index="36" class="java.lang.String" itemvalue="sdc_durationchange" />
+            <item index="37" class="java.lang.String" itemvalue="sdc_emptied" />
+            <item index="38" class="java.lang.String" itemvalue="sdc_ended" />
+            <item index="39" class="java.lang.String" itemvalue="sdc_error" />
+            <item index="40" class="java.lang.String" itemvalue="sdc_focus" />
+            <item index="41" class="java.lang.String" itemvalue="sdc_formdata" />
+            <item index="42" class="java.lang.String" itemvalue="sdc_gotpointercapture" />
+            <item index="43" class="java.lang.String" itemvalue="sdc_hashchange" />
+            <item index="44" class="java.lang.String" itemvalue="sdc_input" />
+            <item index="45" class="java.lang.String" itemvalue="sdc_invalid" />
+            <item index="46" class="java.lang.String" itemvalue="sdc_keydown" />
+            <item index="47" class="java.lang.String" itemvalue="sdc_keypress" />
+            <item index="48" class="java.lang.String" itemvalue="sdc_keyup" />
+            <item index="49" class="java.lang.String" itemvalue="sdc_languagechange" />
+            <item index="50" class="java.lang.String" itemvalue="sdc_load" />
+            <item index="51" class="java.lang.String" itemvalue="sdc_loadeddata" />
+            <item index="52" class="java.lang.String" itemvalue="sdc_loadedmetadata" />
+            <item index="53" class="java.lang.String" itemvalue="sdc_loadstart" />
+            <item index="54" class="java.lang.String" itemvalue="sdc_lostpointercapture" />
+            <item index="55" class="java.lang.String" itemvalue="sdc_message" />
+            <item index="56" class="java.lang.String" itemvalue="sdc_messageerror" />
+            <item index="57" class="java.lang.String" itemvalue="sdc_mousedown" />
+            <item index="58" class="java.lang.String" itemvalue="sdc_mouseenter" />
+            <item index="59" class="java.lang.String" itemvalue="sdc_mouseleave" />
+            <item index="60" class="java.lang.String" itemvalue="sdc_mousemove" />
+            <item index="61" class="java.lang.String" itemvalue="sdc_mouseout" />
+            <item index="62" class="java.lang.String" itemvalue="sdc_mouseover" />
+            <item index="63" class="java.lang.String" itemvalue="sdc_mouseup" />
+            <item index="64" class="java.lang.String" itemvalue="sdc_offline" />
+            <item index="65" class="java.lang.String" itemvalue="sdc_online" />
+            <item index="66" class="java.lang.String" itemvalue="sdc_pagehide" />
+            <item index="67" class="java.lang.String" itemvalue="sdc_pagereveal" />
+            <item index="68" class="java.lang.String" itemvalue="sdc_pageshow" />
+            <item index="69" class="java.lang.String" itemvalue="sdc_pageswap" />
+            <item index="70" class="java.lang.String" itemvalue="sdc_paste" />
+            <item index="71" class="java.lang.String" itemvalue="sdc_pause" />
+            <item index="72" class="java.lang.String" itemvalue="sdc_play" />
+            <item index="73" class="java.lang.String" itemvalue="sdc_playing" />
+            <item index="74" class="java.lang.String" itemvalue="sdc_pointercancel" />
+            <item index="75" class="java.lang.String" itemvalue="sdc_pointerdown" />
+            <item index="76" class="java.lang.String" itemvalue="sdc_pointerenter" />
+            <item index="77" class="java.lang.String" itemvalue="sdc_pointerleave" />
+            <item index="78" class="java.lang.String" itemvalue="sdc_pointermove" />
+            <item index="79" class="java.lang.String" itemvalue="sdc_pointerout" />
+            <item index="80" class="java.lang.String" itemvalue="sdc_pointerover" />
+            <item index="81" class="java.lang.String" itemvalue="sdc_pointerrawupdate" />
+            <item index="82" class="java.lang.String" itemvalue="sdc_pointerup" />
+            <item index="83" class="java.lang.String" itemvalue="sdc_popstate" />
+            <item index="84" class="java.lang.String" itemvalue="sdc_progress" />
+            <item index="85" class="java.lang.String" itemvalue="sdc_ratechange" />
+            <item index="86" class="java.lang.String" itemvalue="sdc_rejectionhandled" />
+            <item index="87" class="java.lang.String" itemvalue="sdc_reset" />
+            <item index="88" class="java.lang.String" itemvalue="sdc_resize" />
+            <item index="89" class="java.lang.String" itemvalue="sdc_scroll" />
+            <item index="90" class="java.lang.String" itemvalue="sdc_scrollend" />
+            <item index="91" class="java.lang.String" itemvalue="sdc_scrollsnapchange" />
+            <item index="92" class="java.lang.String" itemvalue="sdc_scrollsnapchanging" />
+            <item index="93" class="java.lang.String" itemvalue="sdc_search" />
+            <item index="94" class="java.lang.String" itemvalue="sdc_securitypolicyviolation" />
+            <item index="95" class="java.lang.String" itemvalue="sdc_seeked" />
+            <item index="96" class="java.lang.String" itemvalue="sdc_seeking" />
+            <item index="97" class="java.lang.String" itemvalue="sdc_select" />
+            <item index="98" class="java.lang.String" itemvalue="sdc_selectionchange" />
+            <item index="99" class="java.lang.String" itemvalue="sdc_selectstart" />
+            <item index="100" class="java.lang.String" itemvalue="sdc_slotchange" />
+            <item index="101" class="java.lang.String" itemvalue="sdc_stalled" />
+            <item index="102" class="java.lang.String" itemvalue="sdc_storage" />
+            <item index="103" class="java.lang.String" itemvalue="sdc_submit" />
+            <item index="104" class="java.lang.String" itemvalue="sdc_suspend" />
+            <item index="105" class="java.lang.String" itemvalue="sdc_timeupdate" />
+            <item index="106" class="java.lang.String" itemvalue="sdc_toggle" />
+            <item index="107" class="java.lang.String" itemvalue="sdc_transitioncancel" />
+            <item index="108" class="java.lang.String" itemvalue="sdc_transitionend" />
+            <item index="109" class="java.lang.String" itemvalue="sdc_transitionrun" />
+            <item index="110" class="java.lang.String" itemvalue="sdc_transitionstart" />
+            <item index="111" class="java.lang.String" itemvalue="sdc_unhandledrejection" />
+            <item index="112" class="java.lang.String" itemvalue="sdc_volumechange" />
+            <item index="113" class="java.lang.String" itemvalue="sdc_waiting" />
+            <item index="114" class="java.lang.String" itemvalue="sdc_wheel" />
+          </list>
+        </value>
+      </option>
+      <option name="myCustomValuesEnabled" value="true" />
+    </inspection_tool>
+    <inspection_tool class="HtmlUnknownTag" enabled="true" level="WARNING" enabled_by_default="true">
+      <option name="myValues">
+        <value>
+          <list size="32">
+            <item index="0" class="java.lang.String" itemvalue="nobr" />
+            <item index="1" class="java.lang.String" itemvalue="noembed" />
+            <item index="2" class="java.lang.String" itemvalue="comment" />
+            <item index="3" class="java.lang.String" itemvalue="noscript" />
+            <item index="4" class="java.lang.String" itemvalue="embed" />
+            <item index="5" class="java.lang.String" itemvalue="script" />
+            <item index="6" class="java.lang.String" itemvalue="answer-question" />
+            <item index="7" class="java.lang.String" itemvalue="job-detail" />
+            <item index="8" class="java.lang.String" itemvalue="job-edit" />
+            <item index="9" class="java.lang.String" itemvalue="job-overview" />
+            <item index="10" class="java.lang.String" itemvalue="register" />
+            <item index="11" class="java.lang.String" itemvalue="sdc-ai-assistant" />
+            <item index="12" class="java.lang.String" itemvalue="sdc-alert-messenger" />
+            <item index="13" class="java.lang.String" itemvalue="sdc-auto-submit" />
+            <item index="14" class="java.lang.String" itemvalue="sdc-change-password" />
+            <item index="15" class="java.lang.String" itemvalue="sdc-confirm-email" />
+            <item index="16" class="java.lang.String" itemvalue="sdc-detail-view" />
+            <item index="17" class="java.lang.String" itemvalue="sdc-dummy" />
+            <item index="18" class="java.lang.String" itemvalue="sdc-error" />
+            <item index="19" class="java.lang.String" itemvalue="sdc-list-view" />
+            <item index="20" class="java.lang.String" itemvalue="sdc-login" />
+            <item index="21" class="java.lang.String" itemvalue="sdc-logout" />
+            <item index="22" class="java.lang.String" itemvalue="sdc-model-form" />
+            <item index="23" class="java.lang.String" itemvalue="sdc-navigation-client" />
+            <item index="24" class="java.lang.String" itemvalue="sdc-navigator" />
+            <item index="25" class="java.lang.String" itemvalue="sdc-password-forgotten" />
+            <item index="26" class="java.lang.String" itemvalue="sdc-reset-password" />
+            <item index="27" class="java.lang.String" itemvalue="sdc-search-select" />
+            <item index="28" class="java.lang.String" itemvalue="sdc-search-view" />
+            <item index="29" class="java.lang.String" itemvalue="sdc-update-on-change" />
+            <item index="30" class="java.lang.String" itemvalue="sdc-user" />
+            <item index="31" class="java.lang.String" itemvalue="sdc-user-nav-btn" />
+          </list>
+        </value>
+      </option>
+      <option name="myCustomValuesEnabled" value="true" />
+    </inspection_tool>
+  </profile>
+</component>
