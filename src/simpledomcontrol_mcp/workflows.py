@@ -2,10 +2,12 @@ import os
 import re
 import stat
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
+from .knowledge import guidance as read_guidance
 from .project import CommandResult, Project, ProjectError
+from .verification import CheckResult, check as sdc_check
 
 
 # Matches the directories sdc_agent skips when it reports changed files, plus test caches.
@@ -30,6 +32,7 @@ class WorkflowResult:
     files: FileChanges
     next_steps: list[str]
     database: str | None
+    guidance: str | None = None
 
 
 @dataclass(frozen=True)
@@ -127,7 +130,19 @@ def _tag_name(name: str) -> str:
     return re.sub(r"([a-z0-9])([A-Z])", r"\1-\2", hyphenated).lower()
 
 
-def new_controller(project: Project, app: str, name: str, mixins: list[str]) -> WorkflowResult:
+def _with_guidance(project: Project, result: WorkflowResult, topic: str, include: bool) -> WorkflowResult:
+    """Attach the guidance of ``topic`` to a successful scaffold, so the agent needs no further lookup."""
+    if not include or not result.ok:
+        return result
+    try:
+        text = read_guidance(project, topic)
+    except ProjectError as exc:
+        text = f"Guidance unavailable: {exc}"
+    return replace(result, guidance=text)
+
+
+def new_controller(project: Project, app: str, name: str, mixins: list[str],
+                   include_guidance: bool = True) -> WorkflowResult:
     app_path = _local_app(project, app)
     if not re.fullmatch(r"[a-z][a-z0-9]*(?:_[a-z0-9]+)*", name):
         raise ProjectError("Use a snake_case controller name, for example book_list.")
@@ -155,13 +170,15 @@ def new_controller(project: Project, app: str, name: str, mixins: list[str]) -> 
             raise ProjectError(f"Unknown mixin controllers: {', '.join(unknown)}. Use project_overview to list tags.")
 
     mixin_args = (f"--mixins={','.join(mixins)}",) if mixins else ()
-    return _run(project, ("sdc_agent", "new-controller", app, name, *mixin_args), [
-        f"Use project_where with {tag!r} to locate the generated view, template and client controller.",
-        "Read sdc://guidance/controllers before editing. Run django_check and follow sdc://guidance/testing to build assets.",
+    result = _run(project, ("sdc_agent", "new-controller", app, name, *mixin_args), [
+        "result.stdout lists the generated files and their code: edit them directly (no project_where needed).",
+        "guidance holds the controller conventions (server calls, events, templates).",
+        f"Use the controller as <{tag}></{tag}> or /~{tag}. Verify with sdc_check and sdc_test (mode jest or all).",
     ], preflight=preflight)
+    return _with_guidance(project, result, "controllers", include_guidance)
 
 
-def new_model(project: Project, app: str, name: str) -> WorkflowResult:
+def new_model(project: Project, app: str, name: str, include_guidance: bool = True) -> WorkflowResult:
     app_path = _local_app(project, app)
     if not re.fullmatch(r"[A-Z][A-Za-z0-9]*", name):
         raise ProjectError("Use a CamelCase model class name, for example BookReview.")
@@ -180,11 +197,13 @@ def new_model(project: Project, app: str, name: str) -> WorkflowResult:
                     "apps. Use project_where to inspect it."
                 )
 
-    return _run(project, ("sdc_agent", "new-model", app, name), [
-        f"Use project_where with {name!r} to find the model, forms, and templates.",
-        "Read sdc://guidance/models, edit fields and permissions, then call migrations_generate.",
-        "Call sdc_make_model_js after schema changes to refresh the client model classes.",
+    result = _run(project, ("sdc_agent", "new-model", app, name), [
+        "result.stdout lists the generated files and their code: edit the fields, forms and permissions directly.",
+        "guidance holds the model conventions (SdcMeta, forms, permissions, client).",
+        "Then call model_finish with the app and the database alias (default) to migrate, refresh the client "
+        "models and run sdc_check in one call.",
     ], preflight=preflight)
+    return _with_guidance(project, result, "models", include_guidance)
 
 
 def initialize(project: Project, update: bool, replace_existing: bool) -> WorkflowResult:
@@ -245,3 +264,40 @@ def migrations_apply(project: Project, database: str, app: str | None) -> Workfl
     return _run(project, ("migrate", "--noinput", _database_arg(database), *_app_args(app)), [
         f"Use migrations_status for database alias {database!r} to verify applied migrations.",
     ], database=database)
+
+
+@dataclass(frozen=True)
+class ModelFinishResult:
+    ok: bool
+    steps: list[WorkflowResult]
+    check: CheckResult | None
+    next_steps: list[str]
+
+
+def model_finish(project: Project, app: str, database: str) -> ModelFinishResult:
+    """
+    The steps after editing a model, in one call: makemigrations for the app, migrate on ``database``,
+    sdc_make_model_js and sdc_check. Stops at the first failed step.
+    """
+    _local_app(project, app)
+    database_arg = _database_arg(database)
+    steps = []
+    for step in (
+        lambda: migrations_generate(project, app, False),
+        lambda: _run(project, ("migrate", "--noinput", database_arg, app), [], database=database),
+        lambda: make_model_js(project),
+    ):
+        result = step()
+        steps.append(result)
+        if not result.ok:
+            return ModelFinishResult(False, steps, None, result.next_steps)
+    try:
+        report = sdc_check(project, False)
+    except ProjectError as exc:
+        return ModelFinishResult(False, steps, None, [
+            f"Migrations applied and client models refreshed, but sdc_check failed: {exc} Call sdc_check again.",
+        ])
+    next_steps = ["Migrations applied and client models refreshed. Verify behaviour with sdc_test."] if report.ok else [
+        "Fix the sdc_check findings (file, line and fix are given), then call sdc_check again.",
+    ]
+    return ModelFinishResult(report.ok, steps, report, next_steps)

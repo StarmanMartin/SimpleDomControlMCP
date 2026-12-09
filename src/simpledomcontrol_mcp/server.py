@@ -9,10 +9,11 @@ import anyio.to_thread
 from mcp.server.fastmcp import FastMCP
 from mcp.server.fastmcp.exceptions import ToolError
 
-from . import discovery, knowledge, verification, workflows
+from . import behaviour, discovery, knowledge, operations, verification, workflows
+from .operations import TokenResult
 from .project import CommandResult, Project, ProjectError, ProjectStatus
 from .verification import CheckResult, TestMode, VerificationResult
-from .workflows import MigrationStatus, WorkflowResult
+from .workflows import MigrationStatus, ModelFinishResult, WorkflowResult
 
 
 def _call[Result](action: Callable[..., Result], *args) -> Result:
@@ -28,20 +29,22 @@ async def _call_in_thread[Result](action: Callable[..., Result], *args) -> Resul
     return await anyio.to_thread.run_sync(partial(_call, action, *args))
 
 
+# Tools of the playbook (knowledge.PLAYBOOK) that Claude Code loads with the session instead of on demand
+# (ToolSearch), which saves a model call per session. Other clients ignore the key.
+UPFRONT = {"anthropic/alwaysLoad": True}
+# A tool definition costs a few hundred tokens per model call, a ToolSearch call a whole model call (about 29k
+# tokens in the benchmark), so tools that most sessions of a task use load up front; rarely used ones stay deferred.
+UPFRONT_TOOLS = ("project_where", "new_controller", "new_model", "model_finish", "sdc_check", "sdc_test",
+                 "docs_missing", "mcp_status", "api_token_create")
+
+
 def create_server(project: Project) -> FastMCP:
     server = FastMCP(
         "SimpleDomControlMCP",
-        instructions=(
-            "Use project_status to check the configured Django project, its installed SDC version, "
-            "and whether SDC is initialized. Use project_overview to find controllers and models, then "
-            "project_where for their paths and optional project code. Call project_knowledge for available "
-            "guidance and app documentation, and read the matching sdc:// resource before editing. "
-            "Use new_controller and new_model to scaffold SDC features. Generate migration files with "
-            "migrations_generate and use migrations_status before applying them to a database. "
-            "Use sdc_check, sdc_test and sdc_build to verify the changes and inspect failed or skipped runs. "
-            "Use django_check for Django's own system checks."
-        ),
+        instructions=knowledge.instructions(),
     )
+
+    guide_sent = [False]
 
     @server.tool()
     def project_status() -> ProjectStatus:
@@ -58,10 +61,18 @@ def create_server(project: Project) -> FastMCP:
         """List SDC apps with controllers and models. Filter by Django app label or include installed app metadata."""
         return _call(discovery.overview, project, app, include_installed)
 
+    @server.tool(meta=UPFRONT)
+    def project_where(names: list[str], show_code: bool = False, guidance: bool = False) -> dict[str, Any]:
+        """Find project files for controller tags or model names.
+
+        show_code adds the project code. guidance adds the SDC conventions for the controllers and models found.
+        """
+        return _call(discovery.where, project, names, show_code, guidance)
+
     @server.tool()
-    def project_where(names: list[str], show_code: bool = False) -> dict[str, Any]:
-        """Find project files for controller tags or model names. Request show_code for excerpts from the project."""
-        return _call(discovery.where, project, names, show_code)
+    def guidance(topic: knowledge.Topic) -> str:
+        """Read SDC guidance for a topic (the same text as the resource sdc://guidance/<topic>)."""
+        return _call(knowledge.guidance, project, topic)
 
     @server.tool()
     def project_knowledge() -> dict[str, Any]:
@@ -73,15 +84,25 @@ def create_server(project: Project) -> FastMCP:
         """Look up a view, controller or model in the project's generated teaching index."""
         return _call(knowledge.project_teaching, project, name)
 
-    @server.tool()
-    def new_controller(app: str, name: str, mixins: list[str] | None = None) -> WorkflowResult:
-        """Scaffold a controller pair in a project app using sdc_agent new-controller. Use a snake_case name."""
-        return _call(workflows.new_controller, project, app, name, mixins or [])
+    @server.tool(meta=UPFRONT)
+    def new_controller(
+        app: str, name: str, mixins: list[str] | None = None, include_guidance: bool = True
+    ) -> WorkflowResult:
+        """Scaffold a controller pair in a project app using sdc_agent new-controller. Use a snake_case name.
 
-    @server.tool()
-    def new_model(app: str, name: str) -> WorkflowResult:
-        """Scaffold an SdcModel, forms, and templates using sdc_agent new-model. Use a CamelCase class name."""
-        return _call(workflows.new_model, project, app, name)
+        The result holds the generated code (result.stdout) and the controller guidance, so no lookup is needed
+        before editing. Set include_guidance false if you already read sdc://guidance/controllers.
+        """
+        return _call(workflows.new_controller, project, app, name, mixins or [], include_guidance)
+
+    @server.tool(meta=UPFRONT)
+    def new_model(app: str, name: str, include_guidance: bool = True) -> WorkflowResult:
+        """Scaffold an SdcModel, forms, and templates using sdc_agent new-model. Use a CamelCase class name.
+
+        The result holds the generated code (result.stdout) and the model guidance. Set include_guidance false if
+        you already read sdc://guidance/models.
+        """
+        return _call(workflows.new_model, project, app, name, include_guidance)
 
     @server.tool()
     def sdc_init(update: bool = False, replace_existing: bool = False) -> WorkflowResult:
@@ -122,7 +143,81 @@ def create_server(project: Project) -> FastMCP:
         """Apply pending migrations to an explicit Django database alias. This changes that database."""
         return _call(workflows.migrations_apply, project, database, app)
 
+    @server.tool(meta=UPFRONT)
+    def api_token_create(
+        user: str, name: str, privileges: list[str], days: int | None = None, secret_file: str | None = None
+    ) -> TokenResult:
+        """Create an API token for the SDC REST API and runtime MCP endpoint (manage.py sdc_tokens create).
+
+        privileges: e.g. ["model:Book:read"] or a preset such as ["read"]. days: expiry (default: none).
+        secret_file: a project-relative file that receives only the secret (no newline); then the result does not
+        repeat the secret.
+        """
+        return _call(operations.api_token_create, project, user, name, privileges, days, secret_file)
+
+    @server.tool(meta=UPFRONT)
+    def mcp_status() -> dict[str, Any]:
+        """Report the runtime MCP endpoint: enabled, exposed models and the settings file to edit (SDC_MCP)."""
+        return _call(operations.mcp_status, project)
+
+    @server.tool(meta=UPFRONT)
+    def docs_missing(app: str | None = None, include_guide: bool | None = None) -> dict[str, Any]:
+        """List undocumented SDC models, controllers and button actions (sdc_prepare_teaching) with file and line.
+
+        The first result of a session also holds the guide on how SDC expects them to be documented; later calls
+        leave it out unless include_guide is true. complete is true when nothing is missing.
+        """
+        send_guide = not guide_sent[0] if include_guide is None else include_guide
+        result = _call(operations.docs_missing, project, app)
+        if send_guide:
+            guide_sent[0] = True
+        else:
+            result["guide"] = "Left out: it was in an earlier docs_missing result (include_guide true repeats it)."
+        return result
+
     @server.tool()
+    async def render_view(tag: str, user: str | None = None, args: dict[str, Any] | None = None) -> dict[str, Any]:
+        """Render a controller's server view as the browser loads it and return the status and HTML.
+
+        user: a username to log in as (default: anonymous). args: the controller arguments, e.g. {"pk": 1}.
+        Uses the project's database; nothing is changed.
+        """
+        return await _call_in_thread(behaviour.render_view, project, tag, user, args or {})
+
+    @server.tool()
+    async def call_server_method(
+        tag: str, method: str, user: str | None = None, args: dict[str, Any] | None = None,
+        url_args: dict[str, Any] | None = None,
+    ) -> dict[str, Any]:
+        """Run a server method of a controller's view (this.serverCall in the client) and return its result.
+
+        args: the method's keyword arguments. url_args: the controller arguments its URL needs, e.g. {"pk": 1}.
+        Runs over the HTTP fallback with the view's access rules, on the project's database: a method that
+        writes data changes it.
+        """
+        return await _call_in_thread(behaviour.call_server_method, project, tag, method, user, args or {}, url_args)
+
+    @server.tool()
+    async def validate_form(
+        model: str, data: dict[str, Any], form: behaviour.FormName = "create_form", pk: Any = None,
+        user: str | None = None,
+    ) -> dict[str, Any]:
+        """Validate data against an SdcModel's create or edit form without saving; returns valid and errors.
+
+        pk selects the record for the edit form.
+        """
+        return await _call_in_thread(behaviour.validate_form, project, model, data, form, pk, user)
+
+    @server.tool(meta=UPFRONT)
+    async def model_finish(app: str, database: str) -> ModelFinishResult:
+        """After editing models: generate and apply the app's migrations, refresh the client models, run sdc_check.
+
+        One call instead of migrations_generate, migrations_apply, sdc_make_model_js and sdc_check. database is
+        the Django database alias to migrate (usually default). Stops at the first failed step.
+        """
+        return await _call_in_thread(workflows.model_finish, project, app, database)
+
+    @server.tool(meta=UPFRONT)
     async def sdc_check(strict: bool = False) -> CheckResult:
         """Run SDC consistency checks and return findings with files, lines, and fixes.
 
@@ -130,7 +225,7 @@ def create_server(project: Project) -> FastMCP:
         """
         return await _call_in_thread(verification.check, project, strict)
 
-    @server.tool()
+    @server.tool(meta=UPFRONT)
     async def sdc_test(mode: TestMode = "django", targets: list[str] | None = None) -> VerificationResult:
         """Run Django tests, Jest tests, or both through sdc_agent test.
 

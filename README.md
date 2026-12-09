@@ -4,12 +4,12 @@ SimpleDomControlMCP is a local Python MCP server for developing an existing Djan
 
 ## Install with uv
 
-Use Python 3.13 or newer for the MCP server. Version 0.1.0 was verified on Linux with Python 3.13, Django 6.1.4, and SimpleDomControl 0.171.1. Discovery, scaffolding, and SDC verification tools require the target's `sdc_agent` command. Framework guidance uses the target's SDC agent kit. Node dependencies are needed in the target project for Jest and asset builds.
+Use Python 3.13 or newer for the MCP server. Version 0.1.0 was verified on Linux with Python 3.13, Django 6.1.4, and SimpleDomControl 0.171.1. Version 0.171.2 adds the tools of [M6](dev/roadmap.md) and was tested over stdio against SimpleDomControl 0.171.1. From 0.171.2 on, the server's version follows SimpleDomControl's. Discovery, scaffolding, and SDC verification tools require the target's `sdc_agent` command. Framework guidance uses the target's SDC agent kit. Node dependencies are needed in the target project for Jest and asset builds.
 
-Install from the 0.1.0 wheel. If you have the checkout, build the wheel with `uv build` first and use the file in `dist/`.
+Install from the 0.171.2 wheel. If you have the checkout, build the wheel with `uv build` first and use the file in `dist/`.
 
 ```sh
-uv tool install --python 3.13 /path/to/simpledomcontrol_mcp-0.1.0-py3-none-any.whl
+uv tool install --python 3.13 /path/to/simpledomcontrol_mcp-0.171.2-py3-none-any.whl
 sdc-mcp --version
 ```
 
@@ -59,11 +59,13 @@ From the SimpleDomControlMCP checkout, run `uv sync --locked`. Use this launch c
 | `project_status` | Report the target interpreter, its installed Django and SDC package versions, and the result of `manage.py sdc_is_installed`. |
 | `django_check` | Run `manage.py check` and return its exit code, stdout, and stderr. |
 | `project_overview` | Discover apps with registered controllers or SdcModels. Filter by Django app label and optionally include installed app metadata. |
-| `project_where` | Find project-relative paths for one or more controller tags or model names. Set `show_code` to include excerpts from project files. |
+| `project_where` | Find project-relative paths for one or more controller tags or model names. Set `show_code` to include excerpts from project files and `guidance` to include the matching SDC conventions. |
+| `guidance` | Read the SDC guidance for a topic, the same text as the `sdc://guidance/<topic>` resource. |
 | `project_knowledge` | See the target's SDC management commands and discover framework guidance and app skill resources. |
 | `project_describe` | Read details about a named view, controller, or model from existing structured teaching data. |
-| `new_controller` | Scaffold the view, route, template, client controller, and test using `sdc_agent new-controller`. |
-| `new_model` | Scaffold an SdcModel, forms, and templates using `sdc_agent new-model`. |
+| `new_controller` | Scaffold the view, route, template, client controller, and test using `sdc_agent new-controller`. The result includes the generated code and the controller guidance. |
+| `new_model` | Scaffold an SdcModel, forms, and templates using `sdc_agent new-model`. The result includes the generated code and the model guidance. |
+| `model_finish` | After editing models, generate and apply the app's migrations to an explicit database alias, refresh the client models, and run `sdc_check`. |
 | `sdc_init` | Initialize SDC in Django with `sdc_core` registered in `INSTALLED_APPS`. Set `update` for an existing SDC setup. |
 | `sdc_make_model_js` | Refresh generated JavaScript model classes after schema changes. |
 | `sdc_update_url` | Regenerate client controller URLs after Django routes change. |
@@ -74,6 +76,12 @@ From the SimpleDomControlMCP checkout, run `uv sync --locked`. Use this launch c
 | `sdc_check` | Run `sdc_agent check --json` and return findings with project-relative paths, line numbers, and suggested fixes. |
 | `sdc_test` | Run `sdc_agent test` with `mode` set to `django`, `jest`, or `all`. Pass positional labels or paths in `targets` when selecting a single suite. |
 | `sdc_build` | Run the production asset build with `sdc_agent build` and return its summary, errors, and log path. |
+| `render_view` | Render a controller's server view as a given user and return the status and HTML. |
+| `call_server_method` | Run a server method of a controller's view over the HTTP fallback, with the view's access rules. A method that writes data changes the project database. |
+| `validate_form` | Validate data against an SdcModel's create or edit form without saving. |
+| `mcp_status` | Report whether the runtime MCP endpoint is enabled, which models it exposes, and the settings file that holds `SDC_MCP`. |
+| `api_token_create` | Create an API token with `sdc_tokens create`. With `secret_file`, write only the secret to a project file and leave it out of the result. |
+| `docs_missing` | List undocumented models, controllers, and button actions with file and line, plus SDC's guide on how to document them. |
 
 ## Discover and understand an SDC feature
 
@@ -85,9 +93,11 @@ From the SimpleDomControlMCP checkout, run `uv sync --locked`. Use this launch c
 
 ## Scaffold a feature
 
-1. Call `new_controller` with `{"app": "library", "name": "review_list"}` or `new_model` with `{"app": "library", "name": "BookReview"}`.
-2. Use `project_where` to find the generated files. For model changes, edit the fields and permissions, preview or generate migrations, and refresh client model classes with `sdc_make_model_js`.
-3. Before applying migrations, review the generated files and call `migrations_status` with the intended database alias. Pass that alias explicitly to `migrations_apply`. Call `migrations_status` again to verify.
+1. Call `new_controller` with `{"app": "library", "name": "review_list"}` or `new_model` with `{"app": "library", "name": "BookReview"}`. The result lists the generated files with their code and includes the matching guidance.
+2. Edit the generated files. For a model, edit the fields, forms, and permissions, then call `model_finish` with the app and the database alias to generate and apply migrations, refresh the client models, and run `sdc_check`.
+3. Check the behaviour with `render_view`, `call_server_method`, or `validate_form`, and run `sdc_test`.
+
+For step-by-step control, use `migrations_generate`, `migrations_status`, `migrations_apply`, and `sdc_make_model_js` instead of `model_finish`.
 
 File-changing tools report the paths created, changed, or removed during the command. If `ok` is false, review the diagnostics and any reported changes before retrying. SDC generators can write files before failing. `sdc_init` can rewrite integration files, including ASGI. Its `replace_existing` option controls the answers to overwrite prompts.
 

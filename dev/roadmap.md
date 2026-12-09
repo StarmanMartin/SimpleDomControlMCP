@@ -102,3 +102,51 @@ Verify the end-to-end workflows with a real MCP client and package the first usa
 **Exit criterion** — Each evaluation task passes its project checks using MCP as the source for SDC knowledge and management operations. The wheel installs with uv and connects to a target project from the setup guide.
 
 **Verification** — The 0.1.0 wheel installed in an isolated uv tool environment. A scripted MCP client used it to discover project files, scaffold a feature, verify a live server call, and repair a controller URL using the reported fix. The repaired project passed SDC checks, Django and Jest tests, and the production build. See the [release preparation and reproduction steps](release.md).
+
+## M6 — Fewer round trips than the agent kit
+
+**Description**  
+Make an MCP-only agent cheaper than an agent with the SDC agent kit. The coding-agent benchmark (`scripts/agent_bench/bench.py --condition mcp` in SimpleDomControl, run 2026-12-08 with 0.1.0 at `6fcf342` and SDC 0.171.1) passed all 18 runs. It cost 4.75 USD in 305 turns with 6.01 M input tokens. The final kit run set (2026-11-12) cost 3.71 USD in 174 turns with 3.38 M input tokens. The start context was the same (21.3k tokens). The difference came from 12.1 model calls per run against 7.3. Each work package below names the transcript evidence it addresses.
+
+- **State** — Implemented; cost below the kit, turns and input tokens not yet (benchmark 2026-12-09)
+- **Branch** — `m6/fewer-round-trips`
+- **PR** — Pending
+
+### Work packages
+
+- [x] **WP6.1** Put a task playbook in the server instructions. For a broken feature, start with `sdc_check`. For a new controller or model, use `new_controller` or `new_model`. List the guidance resources with the tasks they cover, so `project_knowledge` is not needed to find them. *Evidence:* in `fix_counter`, agents grepped the project and `node_modules/sdc_client` for up to 9 turns before `sdc_check` named both bugs. All 18 runs called `project_knowledge` only to find the resource list.
+- [x] **WP6.2** Return guidance together with the context. Add an option to `project_where` that includes the matching controller or model guidance. Offer the guidance as a tool as well as a resource. Make `new_controller` and `new_model` return the generated code and the next edits, as the kit's "After `new-controller`" skill section does. *Evidence:* in `controller_list`, MCP agents needed 4–5 calls before `new_controller`, and the kit agents needed one. Claude Code loaded MCP tools on demand, with 31 `ToolSearch` calls in 18 runs.
+- [x] **WP6.3** Finish a model setup in one call. `new_model` accepts fields and validators. On request it generates and applies migrations to an explicit database alias and refreshes the JavaScript models. Add a matching call for model changes made after scaffolding. *Evidence:* `model_review` needed a median of 12 model calls against 4 with the kit (`new_model`, edits, `migrations_generate`, `migrations_apply`, `ToolSearch`, `sdc_make_model_js`, `sdc_check`).
+- [x] **WP6.4** Cover the remaining shell fallbacks. Add tools that expose models over the MCP endpoint (`SDC_MCP`), create an API token with given privileges (optionally writing only the secret to a file), and list undocumented models and controllers (`sdc_prepare_teaching`). Where an SDC command lacks structured output, add it in SimpleDomControl and release both together. *Evidence:* `mcp_token` agents edited `settings.py` by hand and ran `sdc_tokens` in the shell 6 times. One run made 5 failed shell calls to remove a trailing newline from `mcp_token.txt`. `document` ran `sdc_prepare_teaching` in the shell 4 times.
+- [x] **WP6.5** Add behaviour checks that replace ad-hoc scripts. Render a controller view as a given user and return its status and HTML. Run a controller's server method. Validate data against a model form. *Evidence:* 15 `manage.py shell` calls, mostly checking forms and data, and 3 reads of framework source. In `controller_list` run 2, turns 11–17 went to a temporary test and to reading `sdc_core` views to explain an HTTP 405.
+
+- [x] **WP6.6** Load the playbook's tools with the session. Mark the tools the playbook starts with (`project_where`, `guidance`, `new_controller`, `new_model`, `model_finish`, `sdc_check`, `sdc_test`, `docs_missing`) with `_meta` `anthropic/alwaysLoad`, so Claude Code loads them up front instead of through `ToolSearch`. The other tools stay deferred. `docs_missing` sends its guide only in the first result of a session. *Evidence:* in the M6 run set, 21 of the 28 extra model calls against the kit did nothing but call `ToolSearch`. The second `docs_missing` call in `document` repeated the 6k-character guide.
+
+- [x] **WP6.7** Load the tools that sessions use and defer the optional ones. A `ToolSearch` call processes the whole context (about 29k tokens), while a tool definition adds a few hundred tokens per model call. So `mcp_status` and `api_token_create` load up front, and `guidance` is deferred. The playbook marks `render_view`, `call_server_method` and `validate_form` as optional, for behaviour that `sdc_check` and `sdc_test` do not cover. *Evidence:* in the WP6.6 run set, all 14 remaining `ToolSearch` calls loaded these optional checks or the `mcp_token` tools.
+
+**Exit criterion** — Under the same harness and permissions, an `mcp` run set (6 tasks × 3 runs) passes 18/18. Its total cost, turns and input tokens are below those of a `kit` run set made with the same SDC version and Claude Code version.
+
+**Implementation notes** — Two work packages differ from the plan. WP6.3: `new_model` still takes only the app and the name, because the agent edits the model between scaffolding and migrating. The new `model_finish` tool replaces the four calls after the edit. WP6.4: `mcp_status` reports the runtime endpoint and names the settings file to edit. It does not edit `SDC_MCP` itself, because the settings are project code. The agent edits them with its file tools.
+
+**Verification** — Unit tests cover the playbook, attached guidance, `model_finish` ordering and stops, token secret files, `docs_missing` parsing and the behaviour tools (18 tests in all). A stdio client against a seeded benchmark project (SDC 0.171.1) checked the following. `project_where` with guidance and `new_controller` returned code and guidance. `model_finish` generated and applied a migration after a field edit. `api_token_create` wrote a secret without a newline that the runtime endpoint accepted for `model:Book:read`. `docs_missing` listed six items. `render_view`, `call_server_method` and `validate_form` returned the expected HTML, return value and form errors.
+
+**Benchmark (2026-12-08, SDC 0.171.1 at `eea66c6`, Claude Code 2.1.339, 6 tasks × 3 runs each, same day)** — All 54 runs passed.
+
+| Run set | Input tokens | Output tokens | Turns | Model calls per run | Cost (USD) | Wall time per run |
+|---|---|---|---|---|---|---|
+| `kit` | 2.79 M | 36k | 137 | 5.8 | 3.42 | 29 s |
+| `mcp`, 0.1.0 (`6fcf342`) | 6.01 M | 51k | 305 | 12.1 | 4.75 | 38 s |
+| `mcp`, M6 (`ec3289d`) | 3.53 M | 33k | 199 | 7.4 | 3.65 | 27 s |
+
+M6 cut the MCP agent's cost by 23%, its input tokens by 41% and its model calls from 12.1 to 7.4 per run. It now costs about as much as the kit run set of 2026-11-12 (3.71 USD), but still 7% more than a kit run set measured on the same day. The criterion is therefore not met. `fix_counter` and `mcp_token` were as cheap as or cheaper than the kit. The remaining gap comes from `model_review`, `server_call` and `document`. Three causes are visible in the transcripts. Every run spends its first turn on `ToolSearch` to load the MCP tools. Claude Code's Edit tool needs a Read of the file first, while kit agents edited with Python in the shell without reading. And `docs_missing` repeats its 6k-character guide on every call. Results: `projects/agents-bench/results/2026-12-08-{kit,mcp,mcp-m6}.jsonl` in SimpleDomControl.
+
+**WP6.6 run set (2026-12-09, `4bf8d42`, 18 runs, all passed)** — 3.68 M input tokens, 34k output tokens, 197 turns, 7.2 model calls per run, 3.68 USD. This is no better than M6. Five of six tasks now start directly with the right tool, with no `ToolSearch` (`mcp_token` still loads `mcp_status` and `api_token_create`). But the 8 up-front tool definitions raised the start context from 21.3k to 23.8k tokens, which every model call pays for. The remaining 14 `ToolSearch` calls load the optional checks (`render_view`, `validate_form`, `call_server_method`, `sdc_build`). Agents use them for extra verification turns that the kit agents did not take. Per-task medians: MCP is cheaper on `mcp_token` (0.17 against 0.19 USD), level on `fix_counter` and `controller_list`, and 0.03–0.04 USD dearer on `model_review`, `server_call` and `document`.
+
+**WP6.7 comparison (2026-12-09, `0254008`, 5 runs per task and condition on the same day, all 60 runs passed)**
+
+| Run set (30 runs) | Input tokens | Output tokens | Turns | Model calls per run | Cost (USD) | Wall time per run |
+|---|---|---|---|---|---|---|
+| `kit` | 5.73 M | 68k | 267 | 7.1 | 6.22 | 31 s |
+| `mcp`, WP6.7 | 5.89 M | 53k | 316 | 6.9 | 5.83 | 22 s |
+
+The MCP agent cost 6% less than the kit agent (−0.39 USD; bootstrap 95% interval −0.72 to −0.06 USD, resampled per task). It used 22% fewer output tokens, slightly fewer model calls and 29% less wall time. It used 3% more input tokens and 18% more turns (Claude Code's `num_turns`). So the exit criterion is met for cost but not for turns and input tokens. Per task, MCP is cheaper on `fix_counter`, `mcp_token` and `document` and dearer on `controller_list`, `model_review` and `server_call` (medians 0.203 against 0.195, 0.236 against 0.197, 0.220 against 0.197 USD). The 17 `ToolSearch` calls all load the optional checks (`render_view`, `validate_form`, `call_server_method`, `sdc_build`). Results: `projects/agents-bench/results/2026-12-09-{kit-5runs,mcp-m6.7-5runs}.jsonl` in SimpleDomControl.

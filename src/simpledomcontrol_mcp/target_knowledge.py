@@ -117,8 +117,34 @@ def _project_knowledge(selection):
     }
 
 
+def _mcp_status():
+    try:
+        from sdc_core.mcp.settings import exposed_models, mcp_settings
+    except ImportError as exc:
+        if not (exc.name or "").startswith("sdc_core"):
+            raise
+        return {"problem": "This target SDC version has no MCP endpoint. Update SimpleDomControl in the target."}
+    import sys
+
+    root = Path.cwd().resolve()
+    module = sys.modules.get(settings.SETTINGS_MODULE)
+    settings_file = _project_artifact(root, Path(module.__file__)) if module and module.__file__ else None
+    configured = mcp_settings()
+    return {
+        "enabled": bool(configured["enabled"]),
+        "configured_models": configured["models"],
+        "exposed_models": exposed_models(),
+        "endpoint": "/sdc_mcp/",
+        "configured_in_settings": hasattr(settings, "SDC_MCP"),
+        "settings_module": settings.SETTINGS_MODULE,
+        "settings_file": settings_file.relative_to(root).as_posix() if settings_file else None,
+    }
+
+
 def report(operation, selection):
-    if operation == "catalog":
+    if operation == "mcp":
+        data = _mcp_status()
+    elif operation == "catalog":
         data = _catalog()
     elif operation == "guidance":
         data = _guidance(selection)

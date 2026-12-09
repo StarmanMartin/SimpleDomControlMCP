@@ -42,3 +42,61 @@ class WorkflowContractTest(unittest.IsolatedAsyncioTestCase):
         manage.assert_called_once_with("migrate", "--noinput", "--database=staging-db", "library")
         self.assertTrue(result["ok"])
         self.assertEqual(result["database"], "staging-db")
+
+
+class GuidanceInResultsTest(unittest.IsolatedAsyncioTestCase):
+    async def test_new_controller_attaches_guidance_and_points_at_the_generated_code(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary).resolve()
+            (root / "library").mkdir()
+            server = create_server(Project(root, Path("python"), 30))
+            with (
+                patch.object(Project, "manage_json", return_value={"controllers": []}),
+                patch.object(Project, "manage", return_value=CommandResult(0, "Generated code: ...", "")),
+                patch("simpledomcontrol_mcp.workflows.read_guidance", return_value="CONTROLLER GUIDE") as guide,
+            ):
+                _, result = await server.call_tool("new_controller", {"app": "library", "name": "book_list"})
+                _, without = await server.call_tool(
+                    "new_controller", {"app": "library", "name": "book_list", "include_guidance": False})
+
+        guide.assert_called_once()
+        self.assertEqual(guide.call_args.args[1], "controllers")
+        self.assertTrue(result["ok"])
+        self.assertEqual(result["guidance"], "CONTROLLER GUIDE")
+        self.assertIn("result.stdout", result["next_steps"][0])
+        self.assertIsNone(without["guidance"])
+
+    async def test_where_adds_guidance_for_the_kinds_found(self):
+        server = create_server(Project(Path.cwd(), Path("python"), 30))
+        found = {"controllers": [], "models": [{"name": "Book", "editable": False}]}
+        with (
+            patch.object(Project, "manage_json", return_value=found),
+            patch("simpledomcontrol_mcp.knowledge.guidance", return_value="MODEL GUIDE") as guide,
+        ):
+            _, result = await server.call_tool("project_where", {"names": ["Book"], "guidance": True})
+
+        guide.assert_called_once()
+        self.assertEqual(result["guidance"], {"sdc://guidance/models": "MODEL GUIDE"})
+
+
+class ModelFinishTest(unittest.IsolatedAsyncioTestCase):
+    async def test_runs_the_steps_in_order_and_stops_at_a_failure(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary).resolve()
+            (root / "library").mkdir()
+            server = create_server(Project(root, Path("python"), 30))
+            ok = CommandResult(0, "[]", "")
+            with patch.object(Project, "manage", return_value=ok) as manage:
+                _, result = await server.call_tool("model_finish", {"app": "library", "database": "default"})
+            commands = [call.args[0] for call in manage.call_args_list]
+            self.assertEqual(commands, ["makemigrations", "migrate", "sdc_make_model_js", "sdc_agent"])
+            self.assertEqual(manage.call_args_list[1].args, ("migrate", "--noinput", "--database=default", "library"))
+            self.assertTrue(result["ok"])
+            self.assertEqual(len(result["steps"]), 3)
+
+            failed = CommandResult(1, "", "Migration error")
+            with patch.object(Project, "manage", side_effect=[ok, failed]) as manage:
+                _, result = await server.call_tool("model_finish", {"app": "library", "database": "default"})
+            self.assertEqual(manage.call_count, 2)
+            self.assertFalse(result["ok"])
+            self.assertIsNone(result["check"])
