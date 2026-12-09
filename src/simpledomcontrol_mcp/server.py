@@ -9,7 +9,8 @@ import anyio.to_thread
 from mcp.server.fastmcp import FastMCP
 from mcp.server.fastmcp.exceptions import ToolError
 
-from . import behaviour, discovery, knowledge, operations, verification, workflows
+from . import behaviour, checks, discovery, knowledge, operations, verification, workflows
+from .checks import Session, VerifyResult
 from .operations import TokenResult
 from .project import CommandResult, Project, ProjectError, ProjectStatus
 from .verification import CheckResult, TestMode, VerificationResult
@@ -34,7 +35,7 @@ async def _call_in_thread[Result](action: Callable[..., Result], *args) -> Resul
 UPFRONT = {"anthropic/alwaysLoad": True}
 # A tool definition costs a few hundred tokens per model call, a ToolSearch call a whole model call (about 29k
 # tokens in the benchmark), so tools that most sessions of a task use load up front; rarely used ones stay deferred.
-UPFRONT_TOOLS = ("project_where", "new_controller", "new_model", "model_finish", "sdc_check", "sdc_test",
+UPFRONT_TOOLS = ("project_where", "new_controller", "new_model", "model_finish", "sdc_check", "sdc_test", "verify",
                  "docs_missing", "mcp_status", "api_token_create")
 
 
@@ -45,6 +46,7 @@ def create_server(project: Project) -> FastMCP:
     )
 
     guide_sent = [False]
+    session = Session(project)
 
     @server.tool()
     def project_status() -> ProjectStatus:
@@ -216,6 +218,16 @@ def create_server(project: Project) -> FastMCP:
         the Django database alias to migrate (usually default). Stops at the first failed step.
         """
         return await _call_in_thread(workflows.model_finish, project, app, database)
+
+    @server.tool(meta=UPFRONT)
+    async def verify(jest: bool = True, render: bool = True, user: str | None = None) -> VerifyResult:
+        """The final check of a change, in one call: SDC check, Django and Jest tests, and a render of every
+        controller whose files changed in this session (with its server methods).
+
+        done and verdict say whether anything is left; no asset build is needed for these checks. Set jest false
+        to skip the Jest tests, user to render as that user (default: anonymous).
+        """
+        return await _call_in_thread(checks.verify, project, session, jest, render, user)
 
     @server.tool(meta=UPFRONT)
     async def sdc_check(strict: bool = False) -> CheckResult:
