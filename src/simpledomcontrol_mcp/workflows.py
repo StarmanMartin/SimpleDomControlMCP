@@ -173,7 +173,8 @@ def new_controller(project: Project, app: str, name: str, mixins: list[str],
     result = _run(project, ("sdc_agent", "new-controller", app, name, *mixin_args), [
         "result.stdout lists the generated files and their code: edit them directly (no project_where needed).",
         "guidance holds the controller conventions (server calls, events, templates).",
-        f"Use the controller as <{tag}></{tag}> or /~{tag}. Verify with sdc_check and sdc_test (mode jest or all).",
+        f"Use the controller as <{tag}></{tag}> or /~{tag}. After editing, call verify: it is the only check "
+        "needed (no asset build, no separate render or server-call check).",
     ], preflight=preflight)
     return _with_guidance(project, result, "controllers", include_guidance)
 
@@ -297,7 +298,8 @@ def model_finish(project: Project, app: str, database: str) -> ModelFinishResult
         return ModelFinishResult(False, steps, None, [
             f"Migrations applied and client models refreshed, but sdc_check failed: {exc} Call sdc_check again.",
         ])
-    next_steps = ["Migrations applied and client models refreshed. Verify behaviour with sdc_test."] if report.ok else [
+    next_steps = ["Migrations applied and client models refreshed. Call verify as the last step; a separate form "
+                  "check is not needed."] if report.ok else [
         "Fix the sdc_check findings (file, line and fix are given), then call sdc_check again.",
     ]
     return ModelFinishResult(report.ok, steps, report, next_steps)

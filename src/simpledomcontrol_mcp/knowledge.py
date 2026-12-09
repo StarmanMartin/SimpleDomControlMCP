@@ -43,25 +43,25 @@ GUIDANCE = {
 
 PLAYBOOK = (
     ("Something does not work (a controller does not appear, a button does nothing, a page fails)",
-     "call sdc_check first: its findings name the file, line and fix. Apply the fixes, then call sdc_check and "
-     "sdc_test again. Search the code only for problems sdc_check does not report."),
+     "call sdc_check first: its findings name the file, line and fix. Apply the fixes, then call verify. Search "
+     "the code only for problems sdc_check does not report."),
     ("New controller (custom element such as <book-list>)",
      "call new_controller directly: its result holds the generated code and the controller guidance. Edit the "
-     "generated view, template and client controller, then verify with sdc_check and sdc_test."),
+     "generated view, template and client controller, then call verify."),
     ("New or changed data model",
      "call new_model directly: its result holds the generated code and the model guidance. Edit the fields, "
      "forms and permissions, then call model_finish with the app and the database alias (default): it "
-     "generates and applies the migrations, refreshes the client models and runs sdc_check."),
+     "generates and applies the migrations, refreshes the client models and runs sdc_check. Then call verify."),
     ("Runtime MCP access or API tokens",
      "mcp_status shows whether the endpoint is enabled, which models it exposes and the settings file to edit; "
      "api_token_create creates a token and can write only its secret to a file."),
     ("Documentation for the SDC AI assistant",
      "docs_missing lists what is undocumented, with file, line and the guide on how to document it; call it "
      "again until complete is true."),
-    ("Behaviour that sdc_check and sdc_test do not cover",
-     "optional: render_view renders a controller as a user, call_server_method runs a server method and "
-     "validate_form checks data against a model form. Use them instead of shell scripts or temporary tests, "
-     "not in addition to sdc_check and sdc_test when those already pass."),
+    ("Finish",
+     "verify is the last step of every code change: one call runs the SDC check, the Django and Jest tests and "
+     "renders the controllers changed in this session. When its verdict is done, the task is finished; no asset "
+     "build is needed. render_view, call_server_method and validate_form are only for diagnosing a failure."),
     ("Change existing code",
      "project_where with the controller tags or model names, show_code true and guidance true returns the "
      "files, their code and the matching SDC conventions in one call."),
@@ -78,8 +78,8 @@ def instructions() -> str:
         f"Start with the workflow that fits the task:\n{steps}\n\n"
         "SDC guidance (the tool guidance with the topic, or the MCP resource; the scaffolding tools and "
         f"project_where with guidance true already include it):\n{topics}\n\n"
-        "Verify changes with sdc_check, sdc_test (django, jest or all) and sdc_build; django_check runs "
-        "Django's own checks. project_knowledge lists app documentation and the target's SDC commands."
+        "Finish every code change with verify. sdc_check, sdc_test, sdc_build and django_check run single checks "
+        "for diagnosis. project_knowledge lists app documentation and the target's SDC commands."
     )
 
 

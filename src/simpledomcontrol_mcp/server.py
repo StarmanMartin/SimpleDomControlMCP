@@ -35,7 +35,7 @@ async def _call_in_thread[Result](action: Callable[..., Result], *args) -> Resul
 UPFRONT = {"anthropic/alwaysLoad": True}
 # A tool definition costs a few hundred tokens per model call, a ToolSearch call a whole model call (about 29k
 # tokens in the benchmark), so tools that most sessions of a task use load up front; rarely used ones stay deferred.
-UPFRONT_TOOLS = ("project_where", "new_controller", "new_model", "model_finish", "sdc_check", "sdc_test", "verify",
+UPFRONT_TOOLS = ("project_where", "new_controller", "new_model", "model_finish", "sdc_check", "verify",
                  "docs_missing", "mcp_status", "api_token_create")
 
 
@@ -237,7 +237,7 @@ def create_server(project: Project) -> FastMCP:
         """
         return await _call_in_thread(verification.check, project, strict)
 
-    @server.tool(meta=UPFRONT)
+    @server.tool()
     async def sdc_test(mode: TestMode = "django", targets: list[str] | None = None) -> VerificationResult:
         """Run Django tests, Jest tests, or both through sdc_agent test.
 
