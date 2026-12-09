@@ -58,9 +58,10 @@ PLAYBOOK = (
     ("Documentation for the SDC AI assistant",
      "docs_missing lists what is undocumented, with file, line and the guide on how to document it; call it "
      "again until complete is true."),
-    ("Does it work?",
-     "render_view renders a controller as a user, call_server_method runs a server method and validate_form "
-     "checks data against a model form; use them instead of shell scripts or temporary tests."),
+    ("Behaviour that sdc_check and sdc_test do not cover",
+     "optional: render_view renders a controller as a user, call_server_method runs a server method and "
+     "validate_form checks data against a model form. Use them instead of shell scripts or temporary tests, "
+     "not in addition to sdc_check and sdc_test when those already pass."),
     ("Change existing code",
      "project_where with the controller tags or model names, show_code true and guidance true returns the "
      "files, their code and the matching SDC conventions in one call."),

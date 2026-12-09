@@ -32,8 +32,10 @@ async def _call_in_thread[Result](action: Callable[..., Result], *args) -> Resul
 # Tools of the playbook (knowledge.PLAYBOOK) that Claude Code loads with the session instead of on demand
 # (ToolSearch), which saves a model call per session. Other clients ignore the key.
 UPFRONT = {"anthropic/alwaysLoad": True}
-UPFRONT_TOOLS = ("project_where", "guidance", "new_controller", "new_model", "model_finish", "sdc_check", "sdc_test",
-                 "docs_missing")
+# A tool definition costs a few hundred tokens per model call, a ToolSearch call a whole model call (about 29k
+# tokens in the benchmark), so tools that most sessions of a task use load up front; rarely used ones stay deferred.
+UPFRONT_TOOLS = ("project_where", "new_controller", "new_model", "model_finish", "sdc_check", "sdc_test",
+                 "docs_missing", "mcp_status", "api_token_create")
 
 
 def create_server(project: Project) -> FastMCP:
@@ -67,7 +69,7 @@ def create_server(project: Project) -> FastMCP:
         """
         return _call(discovery.where, project, names, show_code, guidance)
 
-    @server.tool(meta=UPFRONT)
+    @server.tool()
     def guidance(topic: knowledge.Topic) -> str:
         """Read SDC guidance for a topic (the same text as the resource sdc://guidance/<topic>)."""
         return _call(knowledge.guidance, project, topic)
@@ -141,7 +143,7 @@ def create_server(project: Project) -> FastMCP:
         """Apply pending migrations to an explicit Django database alias. This changes that database."""
         return _call(workflows.migrations_apply, project, database, app)
 
-    @server.tool()
+    @server.tool(meta=UPFRONT)
     def api_token_create(
         user: str, name: str, privileges: list[str], days: int | None = None, secret_file: str | None = None
     ) -> TokenResult:
@@ -153,7 +155,7 @@ def create_server(project: Project) -> FastMCP:
         """
         return _call(operations.api_token_create, project, user, name, privileges, days, secret_file)
 
-    @server.tool()
+    @server.tool(meta=UPFRONT)
     def mcp_status() -> dict[str, Any]:
         """Report the runtime MCP endpoint: enabled, exposed models and the settings file to edit (SDC_MCP)."""
         return _call(operations.mcp_status, project)
