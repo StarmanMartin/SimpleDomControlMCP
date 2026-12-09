@@ -65,10 +65,7 @@ def create_server(project: Project) -> FastMCP:
 
     @server.tool(meta=UPFRONT)
     def project_where(names: list[str], show_code: bool = False, guidance: bool = False) -> dict[str, Any]:
-        """Find project files for controller tags or model names.
-
-        show_code adds the project code. guidance adds the SDC conventions for the controllers and models found.
-        """
+        """Files of controller tags or model names; show_code adds their code, guidance the SDC conventions."""
         return _call(discovery.where, project, names, show_code, guidance)
 
     @server.tool()
@@ -90,20 +87,12 @@ def create_server(project: Project) -> FastMCP:
     def new_controller(
         app: str, name: str, mixins: list[str] | None = None, include_guidance: bool = True
     ) -> WorkflowResult:
-        """Scaffold a controller pair in a project app using sdc_agent new-controller. Use a snake_case name.
-
-        The result holds the generated code (result.stdout) and the controller guidance, so no lookup is needed
-        before editing. Set include_guidance false if you already read sdc://guidance/controllers.
-        """
+        """Scaffold a controller pair (snake_case name). Returns the generated code and the controller guidance."""
         return _call(workflows.new_controller, project, app, name, mixins or [], include_guidance)
 
     @server.tool(meta=UPFRONT)
     def new_model(app: str, name: str, include_guidance: bool = True) -> WorkflowResult:
-        """Scaffold an SdcModel, forms, and templates using sdc_agent new-model. Use a CamelCase class name.
-
-        The result holds the generated code (result.stdout) and the model guidance. Set include_guidance false if
-        you already read sdc://guidance/models.
-        """
+        """Scaffold an SdcModel with forms (CamelCase name). Returns the generated code and the model guidance."""
         return _call(workflows.new_model, project, app, name, include_guidance)
 
     @server.tool()
@@ -149,26 +138,17 @@ def create_server(project: Project) -> FastMCP:
     def api_token_create(
         user: str, name: str, privileges: list[str], days: int | None = None, secret_file: str | None = None
     ) -> TokenResult:
-        """Create an API token for the SDC REST API and runtime MCP endpoint (manage.py sdc_tokens create).
-
-        privileges: e.g. ["model:Book:read"] or a preset such as ["read"]. days: expiry (default: none).
-        secret_file: a project-relative file that receives only the secret (no newline); then the result does not
-        repeat the secret.
-        """
+        """Create an API token (privileges e.g. ["model:Book:read"]); secret_file gets only the secret."""
         return _call(operations.api_token_create, project, user, name, privileges, days, secret_file)
 
     @server.tool(meta=UPFRONT)
     def mcp_status() -> dict[str, Any]:
-        """Report the runtime MCP endpoint: enabled, exposed models and the settings file to edit (SDC_MCP)."""
+        """Runtime MCP endpoint: enabled, exposed models, settings file holding SDC_MCP."""
         return _call(operations.mcp_status, project)
 
     @server.tool(meta=UPFRONT)
     def docs_missing(app: str | None = None, include_guide: bool | None = None) -> dict[str, Any]:
-        """List undocumented SDC models, controllers and button actions (sdc_prepare_teaching) with file and line.
-
-        The first result of a session also holds the guide on how SDC expects them to be documented; later calls
-        leave it out unless include_guide is true. complete is true when nothing is missing.
-        """
+        """Undocumented models, controllers and button actions with file and line; the guide comes once."""
         send_guide = not guide_sent[0] if include_guide is None else include_guide
         result = _call(operations.docs_missing, project, app)
         if send_guide:
@@ -212,29 +192,17 @@ def create_server(project: Project) -> FastMCP:
 
     @server.tool(meta=UPFRONT)
     async def model_finish(app: str, database: str) -> ModelFinishResult:
-        """After editing models: generate and apply the app's migrations, refresh the client models, run sdc_check.
-
-        One call instead of migrations_generate, migrations_apply, sdc_make_model_js and sdc_check. database is
-        the Django database alias to migrate (usually default). Stops at the first failed step.
-        """
+        """After model edits: make and apply the app's migrations on database, refresh client models, sdc_check."""
         return await _call_in_thread(workflows.model_finish, project, app, database)
 
     @server.tool(meta=UPFRONT)
     async def verify(jest: bool = True, render: bool = True, user: str | None = None) -> VerifyResult:
-        """The final check of a change, in one call: SDC check, Django and Jest tests, and a render of every
-        controller whose files changed in this session (with its server methods).
-
-        done and verdict say whether anything is left; no asset build is needed for these checks. Set jest false
-        to skip the Jest tests, user to render as that user (default: anonymous).
-        """
+        """Final check: SDC check, Django and Jest tests, render of controllers changed this session. Read done."""
         return await _call_in_thread(checks.verify, project, session, jest, render, user)
 
     @server.tool(meta=UPFRONT)
     async def sdc_check(strict: bool = False) -> CheckResult:
-        """Run SDC consistency checks and return findings with files, lines, and fixes.
-
-        Set strict to fail on missing documentation. Inspect findings even when ok is false.
-        """
+        """SDC consistency check: findings with file, line and fix. strict also fails on missing docs."""
         return await _call_in_thread(verification.check, project, strict)
 
     @server.tool()
