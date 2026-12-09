@@ -108,7 +108,7 @@ Verify the end-to-end workflows with a real MCP client and package the first usa
 **Description**  
 Make an MCP-only agent cheaper than an agent with the SDC agent kit. The coding-agent benchmark (`scripts/agent_bench/bench.py --condition mcp` in SimpleDomControl, run 2026-12-08 with 0.1.0 at `6fcf342` and SDC 0.171.1) passed all 18 runs. It cost 4.75 USD in 305 turns with 6.01 M input tokens. The final kit run set (2026-11-12) cost 3.71 USD in 174 turns with 3.38 M input tokens. The start context was the same (21.3k tokens). The difference came from 12.1 model calls per run against 7.3. Each work package below names the transcript evidence it addresses.
 
-- **State** — Implemented; exit criterion not yet met (benchmark 2026-12-08)
+- **State** — Implemented; cost below the kit, turns and input tokens not yet (benchmark 2026-12-09)
 - **Branch** — `m6/fewer-round-trips`
 - **PR** — Pending
 
@@ -141,3 +141,12 @@ Make an MCP-only agent cheaper than an agent with the SDC agent kit. The coding-
 M6 cut the MCP agent's cost by 23%, its input tokens by 41% and its model calls from 12.1 to 7.4 per run. It now costs about as much as the kit run set of 2026-11-12 (3.71 USD), but still 7% more than a kit run set measured on the same day. The criterion is therefore not met. `fix_counter` and `mcp_token` were as cheap as or cheaper than the kit. The remaining gap comes from `model_review`, `server_call` and `document`. Three causes are visible in the transcripts. Every run spends its first turn on `ToolSearch` to load the MCP tools. Claude Code's Edit tool needs a Read of the file first, while kit agents edited with Python in the shell without reading. And `docs_missing` repeats its 6k-character guide on every call. Results: `projects/agents-bench/results/2026-12-08-{kit,mcp,mcp-m6}.jsonl` in SimpleDomControl.
 
 **WP6.6 run set (2026-12-09, `4bf8d42`, 18 runs, all passed)** — 3.68 M input tokens, 34k output tokens, 197 turns, 7.2 model calls per run, 3.68 USD. This is no better than M6. Five of six tasks now start directly with the right tool, with no `ToolSearch` (`mcp_token` still loads `mcp_status` and `api_token_create`). But the 8 up-front tool definitions raised the start context from 21.3k to 23.8k tokens, which every model call pays for. The remaining 14 `ToolSearch` calls load the optional checks (`render_view`, `validate_form`, `call_server_method`, `sdc_build`). Agents use them for extra verification turns that the kit agents did not take. Per-task medians: MCP is cheaper on `mcp_token` (0.17 against 0.19 USD), level on `fix_counter` and `controller_list`, and 0.03–0.04 USD dearer on `model_review`, `server_call` and `document`.
+
+**WP6.7 comparison (2026-12-09, `0254008`, 5 runs per task and condition on the same day, all 60 runs passed)**
+
+| Run set (30 runs) | Input tokens | Output tokens | Turns | Model calls per run | Cost (USD) | Wall time per run |
+|---|---|---|---|---|---|---|
+| `kit` | 5.73 M | 68k | 267 | 7.1 | 6.22 | 31 s |
+| `mcp`, WP6.7 | 5.89 M | 53k | 316 | 6.9 | 5.83 | 22 s |
+
+The MCP agent cost 6% less than the kit agent (−0.39 USD; bootstrap 95% interval −0.72 to −0.06 USD, resampled per task). It used 22% fewer output tokens, slightly fewer model calls and 29% less wall time. It used 3% more input tokens and 18% more turns (Claude Code's `num_turns`). So the exit criterion is met for cost but not for turns and input tokens. Per task, MCP is cheaper on `fix_counter`, `mcp_token` and `document` and dearer on `controller_list`, `model_review` and `server_call` (medians 0.203 against 0.195, 0.236 against 0.197, 0.220 against 0.197 USD). The 17 `ToolSearch` calls all load the optional checks (`render_view`, `validate_form`, `call_server_method`, `sdc_build`). Results: `projects/agents-bench/results/2026-12-09-{kit-5runs,mcp-m6.7-5runs}.jsonl` in SimpleDomControl.
