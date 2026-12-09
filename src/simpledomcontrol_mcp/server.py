@@ -91,9 +91,11 @@ def create_server(project: Project) -> FastMCP:
         return _call(workflows.new_controller, project, app, name, mixins or [], include_guidance)
 
     @server.tool(meta=UPFRONT)
-    def new_model(app: str, name: str, include_guidance: bool = True) -> WorkflowResult:
-        """Scaffold an SdcModel with forms (CamelCase name). Returns the generated code and the model guidance."""
-        return _call(workflows.new_model, project, app, name, include_guidance)
+    def new_model(app: str, name: str, fields: list[str] = [], access: workflows.ModelAccess = "none",
+                  include_guidance: bool = True) -> WorkflowResult:
+        """Scaffold an SdcModel, forms, fields (e.g. book:fk:Book, n:int:1..5, note:text?; also char[:len] float
+        bool date datetime email) and access rule. Returns code and model guidance."""
+        return _call(workflows.new_model, project, app, name, include_guidance, fields, access)
 
     @server.tool()
     def sdc_init(update: bool = False, replace_existing: bool = False) -> WorkflowResult:
@@ -240,7 +242,20 @@ def create_server(project: Project) -> FastMCP:
         result = knowledge.project_teaching(project)
         return f"Source: `{result['source']}`.\n\n{result['text']}"
 
+    for tool in server._tool_manager.list_tools():
+        tool.parameters = _without_titles(tool.parameters)
     return server
+
+
+def _without_titles(schema):
+    """Drops the titles pydantic derives from parameter names: Claude Code sends every up-front tool's input
+    schema with each model call, and the titles only repeat the names (WP7.3)."""
+    if isinstance(schema, dict):
+        return {key: _without_titles(value) for key, value in schema.items()
+                if not (key == "title" and isinstance(value, str))}
+    if isinstance(schema, list):
+        return [_without_titles(value) for value in schema]
+    return schema
 
 
 def _package_version() -> str:

@@ -46,7 +46,8 @@ PLAYBOOK = (
      "sdc_check first; its findings give file, line and fix. Search code only for what it does not report."),
     ("New controller", "new_controller (returns the generated code and the guidance), then edit those files."),
     ("New or changed model",
-     "new_model (returns code and guidance), edit fields, forms and permissions, then model_finish(app, database)."),
+     "new_model with fields and access (generates them; returns code and guidance), edit only what they do not "
+     "cover, then model_finish(app, database)."),
     ("MCP access or API token", "mcp_status (names the settings file), api_token_create (secret_file writes it)."),
     ("Documentation", "docs_missing until complete is true."),
     ("Existing code", "project_where(names, show_code=true, guidance=true)."),

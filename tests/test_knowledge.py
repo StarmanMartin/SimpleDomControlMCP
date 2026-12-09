@@ -55,4 +55,4 @@ class StartContextTest(unittest.IsolatedAsyncioTestCase):
         upfront = sum(len(tools[name].description or "") + len(json.dumps(tools[name].inputSchema))
                       for name in UPFRONT_TOOLS)
         self.assertLessEqual(len(server.instructions), 1200)
-        self.assertLessEqual(upfront, 3500)
+        self.assertLessEqual(upfront, 3000)

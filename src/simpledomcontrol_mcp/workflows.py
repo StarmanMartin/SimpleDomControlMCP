@@ -4,6 +4,7 @@ import stat
 from collections.abc import Callable
 from dataclasses import dataclass, replace
 from pathlib import Path
+from typing import Literal
 
 from .knowledge import guidance as read_guidance
 from .project import CommandResult, Project, ProjectError
@@ -93,6 +94,11 @@ def _run(
         if command[0] == "migrate":
             next_steps.append(f"Call migrations_status for database alias {database!r} to see which migrations applied.")
         elif command[0] == "sdc_agent":
+            diagnostics = f"{result.stderr} {result.stdout}" if result else ""
+            if "unrecognized arguments" in diagnostics and ("--field" in diagnostics or "--access" in diagnostics):
+                next_steps.append("This project's SimpleDomControl predates fields and access in new-model "
+                                  "(added after 0.171.2): call new_model without them and edit the model, or "
+                                  "update SimpleDomControl.")
             next_steps.append("Use project_where to inspect any registered scaffold and review the listed project files.")
         elif command[0] == "sdc_init":
             diagnostics = f"{result.stderr} {result.stdout}".lower() if result else ""
@@ -179,10 +185,27 @@ def new_controller(project: Project, app: str, name: str, mixins: list[str],
     return _with_guidance(project, result, "controllers", include_guidance)
 
 
-def new_model(project: Project, app: str, name: str, include_guidance: bool = True) -> WorkflowResult:
+ModelAccess = Literal["none", "authenticated", "all"]
+
+
+def new_model(
+    project: Project,
+    app: str,
+    name: str,
+    include_guidance: bool = True,
+    fields: list[str] | None = None,
+    access: ModelAccess = "none",
+) -> WorkflowResult:
     app_path = _local_app(project, app)
     if not re.fullmatch(r"[A-Z][A-Za-z0-9]*", name):
         raise ProjectError("Use a CamelCase model class name, for example BookReview.")
+    fields = fields or []
+    if any(not re.fullmatch(r"[a-z_][a-z0-9_]*:[a-z]+\??(:[^\s:]+)?", spec.strip()) for spec in fields):
+        raise ProjectError("Give each field as name:type[?][:argument], e.g. book:fk:Book, rating:int:1..5, "
+                           "comment:text?")
+    options = tuple(arg for spec in fields for arg in ("--field", spec.strip()))
+    if access != "none":
+        options += ("--access", access)
 
     def preflight() -> None:
         _check_artifacts(project, (
@@ -198,8 +221,10 @@ def new_model(project: Project, app: str, name: str, include_guidance: bool = Tr
                     "apps. Use project_where to inspect it."
                 )
 
-    result = _run(project, ("sdc_agent", "new-model", app, name), [
-        "result.stdout lists the generated files and their code: edit the fields, forms and permissions directly.",
+    result = _run(project, ("sdc_agent", "new-model", app, name, *options), [
+        "result.stdout lists the generated files and their code"
+        + (": the fields and access rule are generated; edit only what they do not cover."
+           if fields else ": edit the fields, forms and permissions directly (or pass fields and access next time)."),
         "guidance holds the model conventions (SdcMeta, forms, permissions, client).",
         "Then call model_finish with the app and the database alias (default) to migrate, refresh the client "
         "models and run sdc_check in one call.",

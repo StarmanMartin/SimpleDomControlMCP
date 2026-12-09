@@ -30,6 +30,45 @@ class WorkflowContractTest(unittest.IsolatedAsyncioTestCase):
         self.assertIn("timed out", result["error"])
         self.assertEqual(result["files"]["created"], ["library/models.py"])
 
+    async def test_new_model_passes_fields_and_access(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary).resolve()
+            (root / "library").mkdir()
+            server = create_server(Project(root, Path("python"), 30))
+            with (
+                patch.object(Project, "manage_json", return_value={"models": []}),
+                patch.object(Project, "manage", return_value=CommandResult(0, "", "")) as manage,
+                patch("simpledomcontrol_mcp.workflows._with_guidance", side_effect=lambda p, r, t, i: r),
+            ):
+                _, result = await server.call_tool("new_model", {
+                    "app": "library", "name": "Review", "fields": ["book:fk:Book", "comment:text?"],
+                    "access": "all"})
+                with self.assertRaisesRegex(Exception, "name:type"):
+                    await server.call_tool("new_model", {"app": "library", "name": "Review",
+                                                         "fields": ["rating int"]})
+
+        manage.assert_called_once_with("sdc_agent", "new-model", "library", "Review", "--field", "book:fk:Book",
+                                       "--field", "comment:text?", "--access", "all")
+        self.assertTrue(result["ok"])
+        self.assertIn("fields and access rule are generated", result["next_steps"][0])
+
+    async def test_old_sdc_without_field_support_gets_a_hint(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary).resolve()
+            (root / "library").mkdir()
+            server = create_server(Project(root, Path("python"), 30))
+            failed = CommandResult(2, "", "manage.py sdc_agent: error: unrecognized arguments: --field a:int")
+            with (
+                patch.object(Project, "manage_json", return_value={"models": []}),
+                patch.object(Project, "manage", return_value=failed),
+                patch("simpledomcontrol_mcp.workflows._with_guidance", side_effect=lambda p, r, t, i: r),
+            ):
+                _, result = await server.call_tool("new_model", {"app": "library", "name": "Review",
+                                                                 "fields": ["a:int"]})
+
+        self.assertFalse(result["ok"])
+        self.assertIn("predates fields and access", " ".join(result["next_steps"]))
+
     async def test_migrations_use_explicit_alias_and_noninteractive_flags(self):
         with tempfile.TemporaryDirectory() as temporary:
             server = create_server(Project(Path(temporary).resolve(), Path("python"), 30))
