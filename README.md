@@ -4,12 +4,12 @@ SimpleDomControlMCP is a local Python MCP server for developing an existing Djan
 
 ## Install with uv
 
-Use Python 3.13 or newer for the MCP server. Version 0.1.0 was verified on Linux with Python 3.13, Django 6.1.4, and SimpleDomControl 0.171.1. Version 0.171.2 adds the tools of [M6](dev/roadmap.md) and was tested over stdio against SimpleDomControl 0.171.1. From 0.171.2 on, the server's version follows SimpleDomControl's. Discovery, scaffolding, and SDC verification tools require the target's `sdc_agent` command. Framework guidance uses the target's SDC agent kit. Node dependencies are needed in the target project for Jest and asset builds.
+Use Python 3.13 or newer for the MCP server. Version 0.1.0 was verified on Linux with Python 3.13, Django 6.1.4, and SimpleDomControl 0.171.1. Version 0.171.2 adds the tools of [M6](dev/roadmap.md) and was tested over stdio against SimpleDomControl 0.171.1. Version 0.172.0 adds the tools of [M7](dev/roadmap.md) (`verify`; `new_model` with `fields` and `access`, which needs SimpleDomControl 0.172.0). From 0.171.2 on, the server's version follows SimpleDomControl's. Discovery, scaffolding, and SDC verification tools require the target's `sdc_agent` command. Framework guidance uses the target's SDC agent kit. Node dependencies are needed in the target project for Jest and asset builds.
 
-Install from the 0.171.2 wheel. If you have the checkout, build the wheel with `uv build` first and use the file in `dist/`.
+Install from the 0.172.0 wheel. If you have the checkout, build the wheel with `uv build` first and use the file in `dist/`.
 
 ```sh
-uv tool install --python 3.13 /path/to/simpledomcontrol_mcp-0.171.2-py3-none-any.whl
+uv tool install --python 3.13 /path/to/simpledomcontrol_mcp-0.172.0-py3-none-any.whl
 sdc-mcp --version
 ```
 
@@ -64,7 +64,7 @@ From the SimpleDomControlMCP checkout, run `uv sync --locked`. Use this launch c
 | `project_knowledge` | See the target's SDC management commands and discover framework guidance and app skill resources. |
 | `project_describe` | Read details about a named view, controller, or model from existing structured teaching data. |
 | `new_controller` | Scaffold the view, route, template, client controller, and test using `sdc_agent new-controller`. The result includes the generated code and the controller guidance. |
-| `new_model` | Scaffold an SdcModel, forms, and templates using `sdc_agent new-model`. The result includes the generated code and the model guidance. |
+| `new_model` | Scaffold an SdcModel, forms, and templates using `sdc_agent new-model`. `fields` (for example `["book:fk:Book", "rating:int:1..5", "comment:text?"]`) and `access` (`none`, `authenticated`, `all`) generate the model fields and the `is_authorised` rule; they need SimpleDomControl 0.172.0 or newer. The result includes the generated code and the model guidance. |
 | `model_finish` | After editing models, generate and apply the app's migrations to an explicit database alias, refresh the client models, and run `sdc_check`. |
 | `sdc_init` | Initialize SDC in Django with `sdc_core` registered in `INSTALLED_APPS`. Set `update` for an existing SDC setup. |
 | `sdc_make_model_js` | Refresh generated JavaScript model classes after schema changes. |
@@ -73,6 +73,7 @@ From the SimpleDomControlMCP checkout, run `uv sync --locked`. Use this launch c
 | `migrations_generate` | Generate migration files with `makemigrations`. Use `dry_run: true` to preview. |
 | `migrations_status` | List applied and pending migrations with `showmigrations` for a database alias. |
 | `migrations_apply` | Apply pending migrations with `migrate` to an explicit database alias. Django may also apply migration dependencies. |
+| `verify` | The final check of a change in one call: `sdc_check`, the Django and Jest tests, and a render of every controller whose files changed since the server started, with its server methods. `done` and `verdict` say whether anything is left; no asset build is needed. |
 | `sdc_check` | Run `sdc_agent check --json` and return findings with project-relative paths, line numbers, and suggested fixes. |
 | `sdc_test` | Run `sdc_agent test` with `mode` set to `django`, `jest`, or `all`. Pass positional labels or paths in `targets` when selecting a single suite. |
 | `sdc_build` | Run the production asset build with `sdc_agent build` and return its summary, errors, and log path. |
@@ -89,13 +90,13 @@ From the SimpleDomControlMCP checkout, run `uv sync --locked`. Use this launch c
 2. Call `project_overview` to find the controller tag and model name. Pass them to `project_where`, for example `{"names": ["book-edit", "Book"], "show_code": true}`. Discovery uses `sdc_agent overview` and `sdc_agent where`.
 3. Read the corresponding `sdc://guidance/controllers`, `sdc://guidance/models`, or `sdc://guidance/navigation` resource. These resources use the target environment's SDC agent kit. The kit is required for framework guidance.
 4. Read the app URI from `project_knowledge` for descriptions from its `SDC_SKILL.json`. Read `sdc://knowledge/project` for existing project teaching data or Markdown. The app resources identify their source and entries that lack descriptions.
-5. Read `sdc://guidance/testing` for SDC test and build guidance. Use `sdc_check`, `sdc_test`, and `sdc_build` to verify your changes. Use `django_check` for Django's own checks.
+5. Read `sdc://guidance/testing` for SDC test and build guidance. Finish every change with `verify`. Use `sdc_check`, `sdc_test`, `sdc_build`, and `django_check` (Django's own checks) to diagnose a failure.
 
 ## Scaffold a feature
 
-1. Call `new_controller` with `{"app": "library", "name": "review_list"}` or `new_model` with `{"app": "library", "name": "BookReview"}`. The result lists the generated files with their code and includes the matching guidance.
-2. Edit the generated files. For a model, edit the fields, forms, and permissions, then call `model_finish` with the app and the database alias to generate and apply migrations, refresh the client models, and run `sdc_check`.
-3. Check the behaviour with `render_view`, `call_server_method`, or `validate_form`, and run `sdc_test`.
+1. Call `new_controller` with `{"app": "library", "name": "review_list"}` or `new_model` with `{"app": "library", "name": "BookReview", "fields": ["book:fk:Book", "rating:int:1..5"], "access": "all"}`. The result lists the generated files with their code and includes the matching guidance.
+2. Edit the generated files. For a model, adjust what `fields` and `access` did not generate, then call `model_finish` with the app and the database alias to generate and apply migrations, refresh the client models, and run `sdc_check`.
+3. Call `verify`. When its verdict is not done, use `render_view`, `call_server_method`, or `validate_form` to diagnose the failure.
 
 For step-by-step control, use `migrations_generate`, `migrations_status`, `migrations_apply`, and `sdc_make_model_js` instead of `model_finish`.
 
