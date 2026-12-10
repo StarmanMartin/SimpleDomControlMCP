@@ -150,3 +150,65 @@ M6 cut the MCP agent's cost by 23%, its input tokens by 41% and its model calls 
 | `mcp`, WP6.7 | 5.89 M | 53k | 316 | 6.9 | 5.83 | 22 s |
 
 The MCP agent cost 6% less than the kit agent (−0.39 USD; bootstrap 95% interval −0.72 to −0.06 USD, resampled per task). It used 22% fewer output tokens, slightly fewer model calls and 29% less wall time. It used 3% more input tokens and 18% more turns (Claude Code's `num_turns`). So the exit criterion is met for cost but not for turns and input tokens. Per task, MCP is cheaper on `fix_counter`, `mcp_token` and `document` and dearer on `controller_list`, `model_review` and `server_call` (medians 0.203 against 0.195, 0.236 against 0.197, 0.220 against 0.197 USD). The 17 `ToolSearch` calls all load the optional checks (`render_view`, `validate_form`, `call_server_method`, `sdc_build`). Results: `projects/agents-bench/results/2026-12-09-{kit-5runs,mcp-m6.7-5runs}.jsonl` in SimpleDomControl.
+
+## M7 — Fewer turns for checking
+
+**Description**  
+Bring the MCP agent below the kit agent in turns and input tokens, not only in cost. In the WP6.7 comparison (30 runs per condition), the MCP agent was 6% cheaper, but it used 18% more turns and 3% more input tokens. In `controller_list`, `model_review` and `server_call`, about 3 of its 7–8 model calls per run do nothing but check work or load check tools. `sdc_check` and `sdc_test` already share a turn. The extra turns come from `render_view`, `call_server_method`, `validate_form` and `sdc_build` in turns of their own, plus the `ToolSearch` that loads them. The start context is also 1.3k tokens larger than the kit's (24.1k against 22.8k). Every model call pays for that.
+
+A review of five candidate changes rejected one. Behaviour checks that take several cases per call would save no model call: agents already send parallel `validate_form` calls in one turn (1.0 of 1.2 turns in `model_review`). Telling the agent when the work is done became part of WP7.1.
+
+- **State** — Done (design tasks); not generalized to held-out tasks, see M8
+- **Branch** — `m7/fewer-check-turns`
+- **PR** — Pending
+
+### Work packages
+
+- [x] **WP7.1** One `verify` tool for the final check, loaded up front. In one call it runs the SDC consistency check and the Django and Jest tests. It renders the controllers created or changed during the session and lists their server methods, and it reports whether an asset build is needed (by default it does not build). The result ends with a clear verdict: done, or the open findings with file, line and fix. The playbook names `verify` as the last step. `sdc_check`, `sdc_test`, `sdc_build` and the behaviour tools stay available for diagnosis. *Evidence:* about 3 checking turns per run in `controller_list`, `model_review` and `server_call`. `sdc_build` gets its own turn in every `server_call` run (1.0), although the kit agents never build and still pass. *Done:* `verify(jest, render, user)`, module `checks.py`. The server takes a snapshot of the project when it starts; `verify` renders the controllers whose view, template, client controller or style changed since then, in one probe call (`render_many`), and lists their server methods. The verdict says done or names the open problems; `build` says that no build is needed.
+- [x] **WP7.2** Point every workflow result at `verify`. The results of `new_controller`, `new_model`, `model_finish` and `api_token_create` name `verify` as the only remaining step. They say when a build or behaviour check is not needed. *Evidence:* the 0.6–1.0 `ToolSearch` turns per run in these tasks load optional check tools that the task's check does not need. *Done:* the playbook ends every code change with `verify` and keeps `render_view`, `call_server_method`, `validate_form`, `sdc_test` and `sdc_build` for diagnosing failures. `new_controller`, `model_finish` and `api_token_create` name the remaining check. `sdc_test` is no longer loaded up front; `verify` is.
+- [x] **WP7.3** Measure and shrink the fixed context. Measure how the up-front tool definitions and the instructions add to the start context, and whether Claude Code sends the tools' output schemas to the model. Then shorten the instructions (2.7k characters) and the descriptions of the up-front tools. A unit test caps the size of the up-front definitions so it cannot creep up again. *Evidence:* start context 24.1k against 22.8k tokens, paid on every model call. *Done:* measured with Claude Code 2.1.340 on the bench seed (a prompt-only run): no MCP 19,157 tokens; M6 server 22,560; without output schemas 22,560 (Claude Code does not send them); all tools deferred 20,555; without instructions 21,610. Shortened the instructions (2,808 to 1,114 characters), the up-front tool descriptions, and dropped the titles pydantic derives from parameter names: up-front definitions 4,653 to 2,769 characters. Start context now 21,333 tokens (−1,227; the MCP share fell from 3.4k to 2.2k). `StartContextTest` caps instructions at 1,200 and the up-front definitions at 3,000 characters.
+- [x] **WP7.4** Scaffolding with fields (depends on SimpleDomControl). `new_model` accepts fields with types, limits and an optional relation, and writes the model fields, form validators and the `SdcMeta` forms. The agent then only adjusts permissions. This needs field support in `sdc_agent new-model` (SimpleDomControl), released in lockstep. *Evidence:* `model_review` spends a read turn and an edit turn (5 Edits of `models.py` and `forms.py`) on what the generator could write. The kit agent does it in one shell script. *Done:* SimpleDomControl branch `feat/new-model-fields`: `sdc_new_model` and `sdc_agent new-model` take `--field name:type[?][:arg]` (char, text, int/float with `min..max` validators, bool, date, datetime, email, fk) and `--access none|authenticated|all`; the agent kit documents both, so the kit condition gets the same generator. `new_model` passes `fields` and `access` through; on an older SDC it explains why the options fail. On the bench seed, `new_model` with three fields, `model_finish` and `verify` pass the `model_review` check without any edit. Needs the next SimpleDomControl release (lockstep).
+- [x] **WP7.5** Measure with the alternating harness. Run `bench.py run --condition kit,mcp --runs 5 --transcripts` before and after the milestone. Report the differences with `summarize --reference kit`, which gives bootstrap intervals. Where possible, also run tasks that were not used to design M6 or M7, and report them separately. *Done:* the harness gained three held-out tasks (`author_books`, `book_year`, `staff_authors`; `--set`), see Verification.
+
+**Exit criterion** — In one alternating run set with 5 runs per task, the MCP agent is below the kit agent in cost, model calls and input tokens. The upper end of the bootstrap 95% interval of the cost difference is below zero. All runs pass.
+
+**Verification** — Exit criterion met on the design tasks; the gains do not carry over to the held-out tasks. One alternating run set on 2026-12-10: `bench.py run --condition kit,mcp --set all --runs 5 --transcripts`, 9 tasks × 5 runs × 2 conditions, Claude Code 2.1.341, 19.86 USD. SimpleDomControl ran from a local branch that merges `feat/bench-stats-metrics` (harness, held-out tasks) and `feat/new-model-fields` (WP7.4; the kit documents the same options). The MCP server ran from this branch. Results: `SimpleDomControl/projects/agents-bench/results/2026-12-10-kit-mcp-m7-all.jsonl`, with transcripts.
+
+Difference of `mcp` to `kit` (totals; bootstrap 95% interval, runs resampled within each task):
+
+| tasks | cost USD | input tokens | output tokens | turns | model calls per run (kit / mcp) |
+|---|---|---|---|---|---|
+| design (6) | −1.00 (−1.31 to −0.65), −16.2% | −17.8% (interval below 0) | −35.4% | −13.2% (−60 to −9) | 7.0 / 5.8 |
+| held-out (3) | +0.28 (−0.31 to +0.84), +6.7% | +49.0% (interval above 0) | −7.2% | +36.1% (+24 to +100) | 8.9 / 13.0 |
+| all (9) | −0.72 (−1.39 to −0.06), −7.0% | +10.4% | −22.6% | +6.0% | |
+
+All design runs passed in both conditions. Held-out: `author_books` passed 3/5 (kit) and 4/5 (mcp); `book_year` and `staff_authors` passed every run. Before M7, on the design tasks (2026-12-09, Claude Code 2.1.340), MCP was 6.3% cheaper but needed 18.4% more turns and 2.8% more input tokens.
+
+On the held-out tasks the MCP agent pays for what the server neither explains nor supports:
+
+- `author_books` (controller with a tag argument): 25.8 model calls per run. Agents searched how `data-author-id` reaches the view and read the SDC client's sources (`sdc_view.js`, `sdc_params.js`). The kit agents had the same gap (22 median turns, 2 failures).
+- `book_year` (new field on an existing model): no tool covers changing a model. Agents edit by hand, then test the forms with `manage.py shell` and `validate_form`: median 10 turns against the kit's 5.
+- In `author_books`, agents of both conditions read files outside the temporary project (the SDC checkouts that the editable install points to). The benchmark does not isolate the project from its framework sources.
+
+These three tasks now informed M8, so they no longer count as held out for it.
+
+## M8 — Generalize beyond the design tasks
+
+**Description**  
+Make the MCP agent at least as efficient as the kit agent on tasks the server was not tuned for, without losing the M7 gains on the design tasks. In the M7 measurement, the MCP agent was 16% cheaper on the six design tasks, but on three held-out tasks it used 49% more input tokens and 36% more turns. The transcripts show two gaps: the server does not explain how a controller receives arguments from its tag, and it has no path for changing an existing model. Both cost the kit agents turns too, so the agent kit gets the same knowledge to keep the comparison fair.
+
+- **State** — Planned
+- **Branch** — Pending
+- **PR** — Pending
+
+### Work packages
+
+- [ ] **WP8.1** New held-out tasks, first. Before any other M8 work, write three new held-out tasks in the SimpleDomControl benchmark, covering SDC features that neither the design tasks nor the M7 held-out tasks use. Candidates: navigation between controllers with arguments, a model list with search, a login-only controller, a Jest test for a controller. Commit them with their selftest before WP8.2 starts, so that M8 cannot be tuned on them. Ideally someone other than the implementer writes the prompts.
+- [ ] **WP8.2** Tag arguments. The controller guidance and the `new_controller` result explain how a tag's `data-*` attributes reach the view: jQuery names them in camelCase (`data-author-id` → `authorId`); they arrive as GET parameters of the content request, or fill `%(authorId)s` placeholders in `contentUrl` when the URL pattern has them. They also explain how the client controller gets them (`onInit` parameters, `this.params`). The kit's `sdc-controller` skill gets the same section (SimpleDomControl). *Evidence:* `author_books`: 25.8 model calls per MCP run; agents of both conditions read the SDC client sources; 2 of 5 kit runs and 1 of 5 MCP runs failed.
+- [ ] **WP8.3** Changing an existing model. A playbook entry for model changes: `project_where` with the model and `show_code`, edit, then `model_finish`. `model_finish` accepts optional form cases (data and whether the create and edit forms must accept it) and checks them after migrating, in the same call. Then agents need neither `manage.py shell` nor separate `validate_form` calls. *Evidence:* `book_year`: median 10 turns (MCP) against 5 (kit), 1.6 `manage.py` commands in the shell per MCP run, plus `validate_form`.
+- [ ] **WP8.4** Benchmark isolation (SimpleDomControl harness). Agents must not read the framework's development checkouts: install SimpleDomControl into the benchmark projects' environment as a built wheel instead of the editable checkout, or deny reads outside the project. Record which applies in every result. *Evidence:* in `author_books`, agents of both conditions read `SimpleDomControlClient/src` and `SimpleDomControl/sdc_core` through the editable install.
+- [ ] **WP8.5** Measure. One alternating run set over the design tasks, the M7 held-out tasks and the WP8.1 tasks (`--set all`, 5 runs), reported per set. The WP8.1 tasks decide the exit criterion; the M7 held-out tasks only show whether WP8.2 and WP8.3 fixed what they target.
+
+**Exit criterion** — On the WP8.1 tasks, the MCP agent is not worse than the kit agent: the lower end of the bootstrap 95% interval of the turn difference and of the input-token difference is at most zero. On the design tasks, the upper end of the interval of the cost difference stays below zero. Every design run passes.
+
+**Verification** — Pending.

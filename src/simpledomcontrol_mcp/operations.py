@@ -71,7 +71,7 @@ def api_token_create(project: Project, user: str, name: str, privileges: list[st
         relative = path.relative_to(project.root).as_posix()
         return TokenResult(True, summary, None, relative, [
             f"The secret is in {relative} (no trailing newline); it is not repeated here. Clients send it as "
-            "Authorization: Bearer <secret>.",
+            "Authorization: Bearer <secret>. The token needs no further check; mcp_status confirms SDC_MCP.",
         ])
     return TokenResult(True, summary, secret, None, [
         "The secret is shown only now. Clients send it as Authorization: Bearer <secret>.",

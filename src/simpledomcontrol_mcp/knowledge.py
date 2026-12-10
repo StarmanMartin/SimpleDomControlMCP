@@ -42,44 +42,28 @@ GUIDANCE = {
 
 
 PLAYBOOK = (
-    ("Something does not work (a controller does not appear, a button does nothing, a page fails)",
-     "call sdc_check first: its findings name the file, line and fix. Apply the fixes, then call sdc_check and "
-     "sdc_test again. Search the code only for problems sdc_check does not report."),
-    ("New controller (custom element such as <book-list>)",
-     "call new_controller directly: its result holds the generated code and the controller guidance. Edit the "
-     "generated view, template and client controller, then verify with sdc_check and sdc_test."),
-    ("New or changed data model",
-     "call new_model directly: its result holds the generated code and the model guidance. Edit the fields, "
-     "forms and permissions, then call model_finish with the app and the database alias (default): it "
-     "generates and applies the migrations, refreshes the client models and runs sdc_check."),
-    ("Runtime MCP access or API tokens",
-     "mcp_status shows whether the endpoint is enabled, which models it exposes and the settings file to edit; "
-     "api_token_create creates a token and can write only its secret to a file."),
-    ("Documentation for the SDC AI assistant",
-     "docs_missing lists what is undocumented, with file, line and the guide on how to document it; call it "
-     "again until complete is true."),
-    ("Behaviour that sdc_check and sdc_test do not cover",
-     "optional: render_view renders a controller as a user, call_server_method runs a server method and "
-     "validate_form checks data against a model form. Use them instead of shell scripts or temporary tests, "
-     "not in addition to sdc_check and sdc_test when those already pass."),
-    ("Change existing code",
-     "project_where with the controller tags or model names, show_code true and guidance true returns the "
-     "files, their code and the matching SDC conventions in one call."),
+    ("Broken feature (controller missing, button inert, page fails)",
+     "sdc_check first; its findings give file, line and fix. Search code only for what it does not report."),
+    ("New controller", "new_controller (returns the generated code and the guidance), then edit those files."),
+    ("New or changed model",
+     "new_model with fields and access (generates them; returns code and guidance), edit only what they do not "
+     "cover, then model_finish(app, database)."),
+    ("MCP access or API token", "mcp_status (names the settings file), api_token_create (secret_file writes it)."),
+    ("Documentation", "docs_missing until complete is true."),
+    ("Existing code", "project_where(names, show_code=true, guidance=true)."),
+    ("Finish",
+     "verify after changing controllers, views or models; when its verdict is done, stop (no build needed). "
+     "render_view, call_server_method, validate_form, sdc_test, sdc_build: only to diagnose a failure."),
 )
 
 
 def instructions() -> str:
     """The server instructions: a playbook per task and the guidance topics."""
     steps = "\n".join(f"- {task}: {action}" for task, action in PLAYBOOK)
-    topics = "\n".join(f"- `sdc://guidance/{topic}`: {spec[0]}" for topic, spec in GUIDANCE.items())
     return (
-        "Tools for developing the configured Django project built with SimpleDomControl (SDC). They run the "
-        "project's own SDC management commands, so do not run `manage.py sdc_*` commands in a shell.\n\n"
-        f"Start with the workflow that fits the task:\n{steps}\n\n"
-        "SDC guidance (the tool guidance with the topic, or the MCP resource; the scaffolding tools and "
-        f"project_where with guidance true already include it):\n{topics}\n\n"
-        "Verify changes with sdc_check, sdc_test (django, jest or all) and sdc_build; django_check runs "
-        "Django's own checks. project_knowledge lists app documentation and the target's SDC commands."
+        "SimpleDomControl (SDC) development tools for this Django project; use them instead of `manage.py sdc_*` in "
+        f"a shell.\n{steps}\n"
+        f"Guidance topics (tool guidance or sdc://guidance/<topic>): {', '.join(GUIDANCE)}."
     )
 
 

@@ -88,10 +88,46 @@ def _validate_form(model_name, form_name, data, pk, username):
     }
 
 
+def _server_methods(url):
+    from django.urls import resolve
+
+    try:
+        from sdc_core.sdc_extentions.views import is_valid_server_call
+    except ImportError:
+        def is_valid_server_call(name):
+            return not name.startswith("_")
+    try:
+        view_class = getattr(resolve(url.split("?", 1)[0]).func, "view_class", None)
+    except Exception:  # noqa: BLE001 - an unresolvable URL has no methods to list
+        return []
+    if view_class is None:
+        return []
+    skip = {"get_content", "get", "post", "put", "patch", "delete", "head"}
+    return sorted(name for name, value in vars(view_class).items()
+                  if callable(value) and name not in skip and is_valid_server_call(name))
+
+
+def _render_many(items, username):
+    results = []
+    for item in items:
+        try:
+            rendered = _render(item["url"], username, {})
+        except Exception as exc:  # noqa: BLE001 - the error of the project code is the result
+            rendered = {"error": f"{type(exc).__name__}: {exc}"}
+        if "html" in rendered:
+            html = rendered.pop("html")
+            rendered["html_excerpt"] = html[:600]
+            rendered["truncated"] = len(html) > 600
+        results.append({"tag": item["tag"], **rendered, "server_methods": _server_methods(item["url"])})
+    return {"controllers": results}
+
+
 def report(operation, payload):
     payload = json.loads(payload)
     try:
-        if operation == "render":
+        if operation == "render_many":
+            data = _render_many(payload["items"], payload["user"])
+        elif operation == "render":
             data = _render(payload["url"], payload["user"], payload["args"])
         elif operation == "server_call":
             data = _server_call(payload["url"], payload["user"], payload["method"], payload["args"])
