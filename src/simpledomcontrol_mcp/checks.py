@@ -3,7 +3,7 @@
 from dataclasses import dataclass
 from typing import Any
 
-from .behaviour import _probe
+from .behaviour import _URL_PARAM, _probe
 from .project import Project, ProjectError
 from .verification import CheckResult, VerificationResult, check, test
 from .workflows import _snapshot
@@ -47,7 +47,9 @@ def _changed_controllers(project: Project, changed: set[str]) -> list[dict]:
     from .discovery import where
 
     found = where(project, tags, False)["controllers"]
-    urls = {item["tag"]: item.get("url") for item in data["controllers"]}
+    # A URL with parameters (<int:pk>) cannot be rendered without arguments; render_view takes them.
+    urls = {item["tag"]: item.get("url") for item in data["controllers"]
+            if item.get("url") and not _URL_PARAM.search(item["url"])}
     result = []
     for item in found:
         paths = {item.get(key) for key in ("view_file", "template", "js", "scss")} - {None}
@@ -71,8 +73,14 @@ def verify(project: Project, session: Session, jest: bool, render: bool, user: s
         problems.append(f"{len(report.findings)} sdc_check finding(s)")
     failed = [run.name for run in tests.runs if run.status == "failed"]
     skipped = [run.name for run in tests.runs if run.status == "skipped"]
+    expected = ("test-python", "test-js") if jest else ("test-python",)
+    missing = [name for name in expected if not any(run.name == name for run in tests.runs)]
     if failed:
         problems.append(f"failed: {', '.join(failed)}")
+    if missing:
+        problems.append(f"no result for: {', '.join(missing)}")
+    elif tests.exit_code != 0 and not failed and not skipped:
+        problems.append(f"the test command exited with {tests.exit_code}")
     broken = [c["tag"] for c in controllers if c.get("error") or not 200 <= c.get("status", 0) < 400]
     if broken:
         problems.append(f"controllers that do not render: {', '.join(broken)}")
@@ -86,8 +94,11 @@ def verify(project: Project, session: Session, jest: bool, render: bool, user: s
     else:
         verdict = "Not done: " + "; ".join(problems) + "."
         next_steps = ["Fix the sdc_check findings (file, line and fix are given)." if not report.ok else "",
-                      "Read the failed runs' details and logs." if failed else "",
+                      "Read the failed runs' details and logs and the test diagnostics."
+                      if failed or missing or (tests.exit_code != 0 and not skipped) else "",
                       "Use render_view on the controllers that do not render for the full response." if broken else "",
+                      "Pass user (a username) to verify to render controllers that need a login."
+                      if user is None and any(c.get("status") in (401, 403) for c in controllers) else "",
                       "Then call verify again."]
         next_steps = [step for step in next_steps if step]
     return VerifyResult(done, verdict, report, tests, controllers, changed[:50], NO_BUILD, next_steps)

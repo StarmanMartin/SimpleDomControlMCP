@@ -60,3 +60,51 @@ class VerifyTest(unittest.IsolatedAsyncioTestCase):
         self.assertIn("failed: test-js", result["verdict"])
         self.assertIn("do not render: x", result["verdict"])
         self.assertEqual(result["next_steps"][-1], "Then call verify again.")
+
+
+class VerifyEdgeCaseTest(unittest.IsolatedAsyncioTestCase):
+    async def _verify(self, tests, rendered, args):
+        with tempfile.TemporaryDirectory() as temporary:
+            server = create_server(Project(Path(temporary).resolve(), Path("python"), 30))
+            with (
+                patch.object(checks, "check", return_value=CLEAN),
+                patch.object(checks, "test", return_value=tests),
+                patch.object(checks, "_changed_controllers", return_value=[{"tag": "x", "url": "/x"}]),
+                patch.object(checks, "_probe", return_value={"controllers": rendered}),
+            ):
+                _, result = await server.call_tool("verify", args)
+        return result
+
+    async def test_missing_test_run_is_not_done(self):
+        only_python = VerificationResult(False, 1, [Run("test-python", "passed", "ok", [], [], [])], "")
+        result = await self._verify(only_python, [{"tag": "x", "status": 200}], {})
+        self.assertFalse(result["done"])
+        self.assertIn("no result for: test-js", result["verdict"])
+
+    async def test_nonzero_exit_without_failed_run_is_not_done(self):
+        crashed = VerificationResult(False, 2, [Run("test-python", "passed", "ok", [], [], [])], "")
+        result = await self._verify(crashed, [{"tag": "x", "status": 200}], {"jest": False})
+        self.assertFalse(result["done"])
+        self.assertIn("exited with 2", result["verdict"])
+
+    async def test_login_required_render_suggests_user(self):
+        result = await self._verify(PASSED, [{"tag": "x", "status": 403}], {})
+        self.assertFalse(result["done"])
+        self.assertTrue(any("Pass user" in step for step in result["next_steps"]))
+
+
+class ChangedControllersTest(unittest.TestCase):
+    def test_parametrized_urls_are_skipped(self):
+        overview = {"controllers": [
+            {"tag": "book-list", "editable": True, "url": "/sdc_view/library/book_list"},
+            {"tag": "book-detail", "editable": True, "url": "/sdc_view/library/book_detail/<int:pk>"}]}
+        found = {"controllers": [
+            {"tag": "book-list", "view_file": "library/sdc_views.py"},
+            {"tag": "book-detail", "view_file": "library/sdc_views.py"}]}
+        project = Project(Path.cwd(), Path("python"), 30)
+        with (
+            patch.object(Project, "manage_json", return_value=overview),
+            patch("simpledomcontrol_mcp.discovery.where", return_value=found),
+        ):
+            result = checks._changed_controllers(project, {"library/sdc_views.py"})
+        self.assertEqual(result, [{"tag": "book-list", "url": "/sdc_view/library/book_list"}])
