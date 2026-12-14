@@ -169,11 +169,13 @@ def new_controller(project: Project, app: str, name: str, mixins: list[str],
             if same_app or item["tag"] == tag:
                 where = item.get("url") or f"{item['app']}/sdc_views.py"
                 raise ProjectError(f"Controller {name!r} conflicts with {item['tag']!r} at {where}. Use project_where.")
-        # sdc_cc silently drops mixins it does not know, so reject them before scaffolding.
-        known = {item["tag"] for item in data["controllers"]}
+        # Old sdc_cc versions silently drop unknown mixins, so reject them before scaffolding. "mixins" (SDC 0.173+)
+        # also lists the client-only controllers of the project and of installed libraries (sdc-auto-submit).
+        known = {item["tag"] for item in data["controllers"]} | set(data.get("mixins") or ())
         unknown = [mixin for mixin in mixins if mixin.replace("_", "-") not in known]
         if unknown:
-            raise ProjectError(f"Unknown mixin controllers: {', '.join(unknown)}. Use project_overview to list tags.")
+            raise ProjectError(f"Unknown mixin controllers: {', '.join(unknown)}. "
+                               f"Known: {', '.join(sorted(known))}.")
 
     mixin_args = (f"--mixins={','.join(mixins)}",) if mixins else ()
     result = _run(project, ("sdc_agent", "new-controller", app, name, *mixin_args), [
