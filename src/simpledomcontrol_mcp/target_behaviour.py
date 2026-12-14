@@ -51,7 +51,10 @@ def _server_call(url, username, method, args):
     response = client.post(url, {"_method": "sdc_server_call", "_sdc_func_name": method, "data": json.dumps(args)})
     data, text = _decode(response)
     if isinstance(data, dict) and "_return_data" in data:
-        return {"status": response.status_code, "return_data": data["_return_data"]}
+        result = {"status": response.status_code, "return_data": data["_return_data"]}
+        if data.get("_sdc_progress"):
+            result["progress"] = data["_sdc_progress"]  # the method's send_progress values, in order
+        return result
     return {"status": response.status_code, "response": text[:MAX_HTML]}
 
 

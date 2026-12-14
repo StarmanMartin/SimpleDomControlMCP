@@ -177,7 +177,8 @@ def create_server(project: Project) -> FastMCP:
 
         args: the method's keyword arguments. url_args: the controller arguments its URL needs, e.g. {"pk": 1}.
         Runs over the HTTP fallback with the view's access rules, on the project's database: a method that
-        writes data changes it.
+        writes data changes it. progress: the values the method sent with send_progress (SimpleDomControl
+        0.173+). Events pushed with channel.state_sdc_event are not returned.
         """
         return await _call_in_thread(behaviour.call_server_method, project, tag, method, user, args or {}, url_args)
 
