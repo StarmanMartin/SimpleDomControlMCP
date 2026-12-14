@@ -7,6 +7,7 @@ from django.contrib.auth import get_user_model
 from django.test import Client
 
 MAX_HTML = 8000
+MAX_PROGRESS = 20  # progress values returned: the first and last half of this, the rest only counted
 
 
 def _client(username):
@@ -52,8 +53,14 @@ def _server_call(url, username, method, args):
     data, text = _decode(response)
     if isinstance(data, dict) and "_return_data" in data:
         result = {"status": response.status_code, "return_data": data["_return_data"]}
-        if data.get("_sdc_progress"):
-            result["progress"] = data["_sdc_progress"]  # the method's send_progress values, in order
+        progress = data.get("_sdc_progress")
+        if progress:
+            # The method's send_progress values, in order; a per-row progress must not flood the agent's context.
+            if len(progress) > MAX_PROGRESS:
+                half = MAX_PROGRESS // 2
+                result["progress_omitted"] = len(progress) - MAX_PROGRESS
+                progress = progress[:half] + progress[-half:]
+            result["progress"] = progress
         return result
     return {"status": response.status_code, "response": text[:MAX_HTML]}
 

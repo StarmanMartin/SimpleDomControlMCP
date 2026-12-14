@@ -50,6 +50,11 @@ class ServerCallProbeTest(unittest.TestCase):
         self.assertEqual(result, {"status": 200, "return_data": "done", "progress": [{"step": 0}, {"step": 1}]})
         self.assertEqual(client.posts[0][1]["_sdc_func_name"], "import_books")
 
+    def test_long_progress_keeps_the_first_and_last_values(self):
+        result, _ = self.call({"_return_data": "done", "_sdc_progress": list(range(100))})
+        self.assertEqual(result["progress"], list(range(10)) + list(range(90, 100)))
+        self.assertEqual(result["progress_omitted"], 80)
+
     def test_no_progress_key_without_progress(self):
         result, _ = self.call({"_return_data": 3})
         self.assertEqual(result, {"status": 200, "return_data": 3})
