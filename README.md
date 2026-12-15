@@ -78,7 +78,7 @@ From the SimpleDomControlMCP checkout, run `uv sync --locked`. Use this launch c
 | `sdc_test` | Run `sdc_agent test` with `mode` set to `django`, `jest`, or `all`. Pass positional labels or paths in `targets` when selecting a single suite. |
 | `sdc_build` | Run the production asset build with `sdc_agent build` and return its summary, errors, and log path. |
 | `render_view` | Render a controller's server view as a given user and return the status and HTML. |
-| `call_server_method` | Run a server method of a controller's view over the HTTP fallback, with the view's access rules. A method that writes data changes the project database. |
+| `call_server_method` | Run a server method of a controller's view over the HTTP fallback, with the view's access rules. A method that writes data changes the project database. Returns the method's `send_progress` values as `progress` (SimpleDomControl 0.173+; at most the first and last 10). |
 | `validate_form` | Validate data against an SdcModel's create or edit form without saving. |
 | `mcp_status` | Report whether the runtime MCP endpoint is enabled, which models it exposes, and the settings file that holds `SDC_MCP`. |
 | `api_token_create` | Create an API token with `sdc_tokens create`. With `secret_file`, write only the secret to a project file and leave it out of the result. |

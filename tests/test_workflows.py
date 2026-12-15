@@ -105,6 +105,26 @@ class GuidanceInResultsTest(unittest.IsolatedAsyncioTestCase):
         self.assertIn("result.stdout", result["next_steps"][0])
         self.assertIsNone(without["guidance"])
 
+    async def test_library_mixins_from_the_sdc_mixin_list_are_accepted(self):
+        from mcp.server.fastmcp.exceptions import ToolError
+        overview = {"controllers": [{"tag": "shelf-view", "app": "library", "name": "shelf_view",
+                                     "view_class": "library.sdc_views.ShelfView"}],
+                    "mixins": ["sdc-auto-submit", "shelf-view"]}
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary).resolve()
+            (root / "library").mkdir()
+            server = create_server(Project(root, Path("python"), 30))
+            with (
+                patch.object(Project, "manage_json", return_value=overview),
+                patch.object(Project, "manage", return_value=CommandResult(0, "Generated code: ...", "")) as manage,
+            ):
+                await server.call_tool("new_controller", {"app": "library", "name": "book_list",
+                                                          "mixins": ["sdc-auto-submit"], "include_guidance": False})
+                self.assertIn("--mixins=sdc-auto-submit", manage.call_args.args)
+                with self.assertRaisesRegex(ToolError, "Unknown mixin controllers: sdc-nope. Known: sdc-auto-submit"):
+                    await server.call_tool("new_controller", {"app": "library", "name": "book_list",
+                                                              "mixins": ["sdc-nope"]})
+
     async def test_where_adds_guidance_for_the_kinds_found(self):
         server = create_server(Project(Path.cwd(), Path("python"), 30))
         found = {"controllers": [], "models": [{"name": "Book", "editable": False}]}
