@@ -6,10 +6,10 @@ SimpleDomControlMCP is a local Python MCP server for developing an existing Djan
 
 Use Python 3.13 or newer for the MCP server. Version 0.1.0 was verified on Linux with Python 3.13, Django 6.1.4, and SimpleDomControl 0.171.1. Version 0.171.2 adds the tools of [M6](dev/roadmap.md) and was tested over stdio against SimpleDomControl 0.171.1. Version 0.172.0 adds the tools of [M7](dev/roadmap.md) (`verify`; `new_model` with `fields` and `access`, which needs SimpleDomControl 0.172.0). Version 0.173.0 returns the `send_progress` values of `call_server_method` and accepts library controllers as `new_controller` mixins (both need SimpleDomControl 0.173.0). Version 0.174.0 has no new tools; its `sdc://guidance/models` and `api-mcp` guidance shows the `__ne` (not equal) filter lookup when the target has SimpleDomControl 0.174.0. Version 0.175.0 has no new tools; with SimpleDomControl 0.175.0 in the target, `new_model` generates `objects = SdcManager()` and `sdc://guidance/models` explains `update(..., sdc_notify=True)`, which notifies open pages (run `sdc_agent kit update` in projects with an older agent kit). From 0.171.2 on, the server's version follows SimpleDomControl's. Discovery, scaffolding, and SDC verification tools require the target's `sdc_agent` command. Framework guidance uses the target's SDC agent kit. Node dependencies are needed in the target project for Jest and asset builds.
 
-Install from the 0.175.0 wheel. If you have the checkout, build the wheel with `uv build` first and use the file in `dist/`.
+Install from the 0.175.1 wheel. If you have the checkout, build the wheel with `uv build` first and use the file in `dist/`.
 
 ```sh
-uv tool install --python 3.13 /path/to/simpledomcontrol_mcp-0.175.0-py3-none-any.whl
+uv tool install --python 3.13 /path/to/simpledomcontrol_mcp-0.175.1-py3-none-any.whl
 sdc-mcp --version
 ```
 

@@ -576,7 +576,7 @@ wheels = [
 
 [[package]]
 name = "simpledomcontrol-mcp"
-version = "0.175.0"
+version = "0.175.1"
 source = { editable = "." }
 dependencies = [
     { name = "anyio" },
